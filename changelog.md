@@ -1,0 +1,67 @@
+# 變更紀錄
+
+本專案依開發階段（S0、S1…）記錄變更，新的在上面。目前沒有發布版號。
+
+## S1 契約與資料庫層（2026-12-03，尚未提交）
+
+依 `docs/contract.md` v0.1.0（`schema_version = 1`）。本階段不含任何物理計算。
+
+### 新增
+
+- 契約文件 `docs/contract.md`。
+- Pydantic v2 模型 `CarSpec`、`Track`、`SimResult`（SI 單位）。`CarSpec` 驗證數值範圍與跨欄位規則 C1 到 C5，拒絕未知欄位。
+- `spec_hash`：正規化 JSON 的 SHA-256（contract.md 7.1）。
+- CarSpec 版本遷移的入口，目前版本為 1。
+- migration `001_init.sql`：`players`、`cars`、`car_versions`、`calibration`、`parts_catalog`。
+  - `car_versions` 只增不改，觸發器禁止 UPDATE、DELETE 與覆蓋插入。
+  - `calibration.source` 不可為空白。
+- `backend/app/db/repositories/`：每個資料表一個模組，連線由參數傳入。
+- API，車輛端點以 `X-Player-Id` 標頭識別玩家：
+  - `POST /api/players`
+  - `GET /api/parts`
+  - `POST /api/cars`、`GET /api/cars`
+  - `POST /api/cars/{id}/versions`、`GET /api/cars/{id}/versions`
+- 統一的錯誤回應格式（contract.md 9.2）。
+- `make gen-types`：由 FastAPI 的 OpenAPI 產生 `frontend/src/api/types.ts`。
+- JSON Schema 快照 `shared/contract.schema.json`。
+- `shared/fixtures/`：範例車、賽道與手寫的模擬結果。範例數值只示範格式，不是真實數據。
+- 契約、資料庫、repository 與 API 的測試。
+
+### 變更
+
+- `backend/requirements.txt` 新增 `pydantic==2.14.4`。
+- 資料庫連線與 migration 執行拆成 `db/connection.py` 與 `db/migrate.py`。
+
+### 移除
+
+- S0 的空 migration `0001_init.sql`，由 `001_init.sql` 取代。
+
+### 升級注意
+
+- S0 建立的開發資料庫（`backend/data/racebuilder.db`）版號已經是 1，不會套用 `001_init.sql`，需要刪除後重建。
+- 需重新安裝後端套件：在 `backend/` 執行 `.venv\Scripts\python.exe -m pip install -r requirements-dev.txt`。
+
+### 尚未包含
+
+- tracks 與 runs 的端點和資料表、`TestParams`、`SimRequest`、`EstimateResult`、任何模擬。
+- 零件目錄資料（`parts_catalog` 是空的），以及 contract.md 9.3 的範圍檢查，預計 S4。
+
+### 測試
+
+- 後端 885 個、前端 3 個測試通過；後端覆蓋率 99%。
+
+## S0 專案骨架與工具鏈（2026-12-03）
+
+提交 `6c6483a`。
+
+### 新增
+
+- 後端 FastAPI 應用程式與 `GET /api/health`。
+- SQLite migration，以 `PRAGMA user_version` 記錄版號。
+- 前端 Vite、TypeScript、Preact 首頁，顯示標題與後端健康狀態。
+- Makefile 指令：`make dev`、`make test`、`make test-be`、`make test-fe`。
+- pytest 與 Vitest 測試。
+
+### 後續調整
+
+- 提交 `fde03f3`：`.claude/` 不再納入版控。

@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "power_unit": {
+    "cylinders": 12,
+    "displacement_m3": 0.006,
+    "aspiration": "na",
+    "boost_ratio": 1.0,
+    "max_rpm": 12000.0,
+    "gear_ratios": [11.0, 8.4, 6.7, 5.5, 4.6, 3.9, 3.3],
+    "ers_capacity_J": 0.0,
+    "ers_power_W": 0.0
+  },
+  "aero": {
+    "front_wing": { "elements": 1, "angle_deg": 4.0, "area_m2": 0.3 },
+    "rear_wing": { "elements": 1, "angle_deg": 6.0, "area_m2": 0.35 },
+    "diffuser_angle_deg": 8.0,
+    "ride_height_front_m": 0.05,
+    "ride_height_rear_m": 0.08,
+    "frontal_area_m2": 1.2
+  },
+  "chassis": {
+    "wheelbase_m": 3.4,
+    "track_front_m": 1.6,
+    "track_rear_m": 1.6,
+    "monocoque_material": "aluminium",
+    "suspension_type": "pushrod",
+    "spring_rate_front_Npm": 120000.0,
+    "spring_rate_rear_Npm": 100000.0,
+    "damper_rate_front_Nspm": 6000.0,
+    "damper_rate_rear_Nspm": 5500.0,
+    "arb_front_Nm_per_rad": 15000.0,
+    "arb_rear_Nm_per_rad": 10000.0
+  },
+  "tires": {
+    "compound": "hard",
+    "front_width_m": 0.28,
+    "rear_width_m": 0.38,
+    "rolling_radius_m": 0.34
+  },
+  "brakes": {
+    "disc_diameter_m": 0.32,
+    "material": "steel",
+    "bias_front": 0.6
+  },
+  "cooling": {
+    "radiator_area_m2": 0.6,
+    "inlet_area_m2": 0.07
+  },
+  "weight": {
+    "fuel_mass_kg": 120.0,
+    "ballast_mass_kg": 20.0,
+    "ballast_x_frac": 0.4,
+    "ballast_height_m": 0.15
+  },
+  "livery": {
+    "primary_color": "#1f4fbf",
+    "secondary_color": "#ffffff",
+    "pattern": "solid",
+    "number": 12
+  },
+  "unlocks": []
+}

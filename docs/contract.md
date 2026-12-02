@@ -1,0 +1,650 @@
+# contract.md：CarSpec、Track、SimResult 契約
+
+- 版本：v0.1.0（初始草案），對應 `schema_version = 1`
+- 狀態：草案。S1 開始前由你過目，定稿後才進 `docs/contract.md`
+- 範圍：後端 Pydantic v2 模型、JSON 形狀、驗證規則、雜湊規則、版本與遷移、API 信封
+
+這份文件是 S1 的唯一依據。程式與文件不一致時，以這份文件為準，先改文件再改程式。
+
+## 0. 先讀這裡
+
+1. **所有數值範圍都是「輸入驗證界線」，不是校準值。** 界線只負責擋掉不合理的輸入（負質量、0 軸距），刻意放得很寬，讓「非正常」設計能進來。它們是初始值，S2 開始前請你過目一次。
+2. **文中的示範數字只是格式範例，不是真實 F1 數據。** 校準值只放在 `calibration` 資料表，且必須有出處。
+3. **質量、重心高度、前後重量分配不是玩家輸入，而是模擬輸出。** 玩家選零件，模擬器由零件算出這些數字（見 3.2 與 5.2）。這與 Agent 開發計劃書的草案不同，差異列在第 10 節。
+4. 契約變更必須先改這份文件並提高版本號（第 8 節），不得只改程式。
+
+## 1. 通則
+
+| 項目 | 規則 |
+| --- | --- |
+| 單位 | SI。欄位名稱必須帶單位後綴，例如 `_m`、`_kg`、`_N`、`_W`、`_J`、`_s`、`_mps` |
+| 單位例外 | 角度用度，後綴 `_deg`；引擎轉速用 `_rpm`；溫度用攝氏，後綴 `_C`；加速度可用 `_g`（1 g = 9.80665 m/s²）。除此之外不得出現非 SI 單位 |
+| 命名 | JSON 與 Python 一律 `snake_case`。前端型別由 OpenAPI 產生，因此也是 `snake_case` |
+| 數字 | 必須是有限值，禁止 `NaN` 與 `Infinity`。JSON 中以 `float` 宣告的欄位，一律以帶小數點的形式輸出（`3.0` 而不是 `3`） |
+| 未知欄位 | 拒絕（Pydantic `extra="forbid"`） |
+| 預設值 | 契約本身不提供物理欄位的預設值，必須由呼叫端明確給出。唯一例外是第 3 節標示「預設」的欄位 |
+| 列舉 | 以小寫字串表示，值只增不減 |
+| 版本 | 每份資料帶 `schema_version`（整數） |
+| 確定性 | 相同的 CarSpec、Track、參數與 `model_version`，必須得到逐位元相同的 SimResult。結果中不得含時間戳、耗時或隨機值 |
+
+## 2. 資料流與模型一覽
+
+```text
+CarSpec ─┐
+Track ───┼─► simulate(car, track, test, opts) ─► SimResult ─► 動畫、圖表、預估差值
+TestParams┘                                         │
+                                                    └─► runs.result_json（快取鍵含 model_version）
+```
+
+| 模型 | 方向 | 用途 | 儲存位置 |
+| --- | --- | --- | --- |
+| `CarSpec` | 輸入 | 玩家設計的一輛車 | `car_versions.spec_json` |
+| `Track` | 輸入 | 賽道資料 | `tracks.data_json` |
+| `TestParams` | 輸入 | 風洞、直線、彎道的測試參數 | 隨請求傳入 |
+| `SimRequest` | 輸入 | `POST /api/simulate` 的請求本文 | 不儲存 |
+| `SimResult` | 輸出 | 四種測試的結果，動畫與圖表只讀它 | `runs.result_json` |
+| `EstimateResult` | 輸出 | 即時效果預估，含與基準車的差值 | 不儲存 |
+| `ErrorBody` | 輸出 | 所有錯誤回應的格式 | 不儲存 |
+
+## 3. CarSpec
+
+### 3.1 結構
+
+`CarSpec` 由 `schema_version`、八個區塊與一個保留欄位組成。六個設計模組與區塊的對應如下：
+
+| 企劃書的設計模組 | CarSpec 區塊 |
+| --- | --- |
+| 動力單元 | `power_unit` |
+| 空力套件 | `aero` |
+| 底盤與懸吊 | `chassis` |
+| 輪胎與煞車 | `tires`、`brakes` |
+| 冷卻與重量 | `cooling`、`weight` |
+| 外觀塗裝 | `livery` |
+
+頂層欄位：
+
+| 欄位 | 型別 | 說明 |
+| --- | --- | --- |
+| `schema_version` | int | 固定為 `1` |
+| `power_unit` | object | 見 3.2 |
+| `aero` | object | 見 3.3 |
+| `chassis` | object | 見 3.4 |
+| `tires` | object | 見 3.5 |
+| `brakes` | object | 見 3.6 |
+| `cooling` | object | 見 3.7 |
+| `weight` | object | 見 3.8 |
+| `livery` | object | 見 3.9，只影響外觀 |
+| `unlocks` | string[] | 保留給「非正常」解鎖項，S1 到 S6 只接受空陣列 |
+
+預算不放在 CarSpec。花費由 `parts_catalog` 與 CarSpec 計算（第 9 節）。
+
+### 3.2 `power_unit`
+
+| 欄位 | 型別 | 單位 | 範圍或列舉 | 說明 |
+| --- | --- | --- | --- | --- |
+| `cylinders` | int | 個 | 2 到 16 | 缸數 |
+| `displacement_m3` | float | m³ | 0.0005 到 0.012 | 總排氣量，0.0016 即 1.6 L |
+| `aspiration` | enum | | `na`、`turbo` | 自然進氣或渦輪 |
+| `boost_ratio` | float | 無因次 | 1.0 到 4.0 | 增壓壓力比，`na` 時必須為 1.0 |
+| `max_rpm` | float | rpm | 4000 到 22000 | 轉速上限 |
+| `gear_ratios` | float[] | 無因次 | 3 到 10 個，每個 1.0 到 30.0 | 由引擎到驅動輪的總傳動比，含最終傳動，由低檔到高檔嚴格遞減 |
+| `ers_capacity_J` | float | J | 0 到 5e7 | 電動輔助的儲能容量，0 代表沒有 ERS |
+| `ers_power_W` | float | W | 0 到 1.5e6 | 電動輔助的最大功率 |
+
+### 3.3 `aero`
+
+機翼的子物件 `front_wing` 與 `rear_wing` 結構相同：
+
+| 欄位 | 型別 | 單位 | 範圍 | 說明 |
+| --- | --- | --- | --- | --- |
+| `elements` | int | 片 | 1 到 5 | 翼片數 |
+| `angle_deg` | float | deg | 0 到 45 | 整體攻角 |
+| `area_m2` | float | m² | 0.05 到 1.5 | 投影面積 |
+
+`aero` 的其他欄位：
+
+| 欄位 | 型別 | 單位 | 範圍 | 說明 |
+| --- | --- | --- | --- | --- |
+| `diffuser_angle_deg` | float | deg | 0 到 30 | 擴散器角度 |
+| `ride_height_front_m` | float | m | 0.01 到 0.15 | 前離地高度 |
+| `ride_height_rear_m` | float | m | 0.01 到 0.20 | 後離地高度 |
+| `frontal_area_m2` | float | m² | 0.6 到 2.5 | 車身迎風面積 |
+
+### 3.4 `chassis`
+
+| 欄位 | 型別 | 單位 | 範圍或列舉 | 說明 |
+| --- | --- | --- | --- | --- |
+| `wheelbase_m` | float | m | 2.0 到 4.5 | 軸距 |
+| `track_front_m` | float | m | 1.2 到 2.4 | 前輪距 |
+| `track_rear_m` | float | m | 1.2 到 2.4 | 後輪距 |
+| `monocoque_material` | enum | | `aluminium`、`carbon_composite`、`titanium` | 單體殼材料，影響質量與剛性 |
+| `suspension_type` | enum | | `pushrod`、`pullrod` | 懸吊形式 |
+| `spring_rate_front_Npm` | float | N/m | 2e4 到 8e5 | 前彈簧剛度 |
+| `spring_rate_rear_Npm` | float | N/m | 2e4 到 8e5 | 後彈簧剛度 |
+| `damper_rate_front_Nspm` | float | N·s/m | 1e3 到 5e4 | 前阻尼 |
+| `damper_rate_rear_Nspm` | float | N·s/m | 1e3 到 5e4 | 後阻尼 |
+| `arb_front_Nm_per_rad` | float | N·m/rad | 0 到 2e5 | 前防傾桿剛度 |
+| `arb_rear_Nm_per_rad` | float | N·m/rad | 0 到 2e5 | 後防傾桿剛度 |
+
+L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離地高度變化），其餘欄位先存著，到 L3 才完整使用。
+
+### 3.5 `tires`
+
+| 欄位 | 型別 | 單位 | 範圍或列舉 | 說明 |
+| --- | --- | --- | --- | --- |
+| `compound` | enum | | `soft`、`medium`、`hard` | 配方，前後共用 |
+| `front_width_m` | float | m | 0.20 到 0.50 | 前胎寬 |
+| `rear_width_m` | float | m | 0.20 到 0.55 | 後胎寬 |
+| `rolling_radius_m` | float | m | 0.25 到 0.45 | 輪胎滾動半徑，與傳動比一起決定車速 |
+
+### 3.6 `brakes`
+
+| 欄位 | 型別 | 單位 | 範圍或列舉 | 說明 |
+| --- | --- | --- | --- | --- |
+| `disc_diameter_m` | float | m | 0.20 到 0.45 | 煞車碟直徑 |
+| `material` | enum | | `steel`、`carbon_carbon` | 煞車碟材質 |
+| `bias_front` | float | 無因次 | 0.3 到 0.8 | 前軸煞車力分配比例 |
+
+### 3.7 `cooling`
+
+| 欄位 | 型別 | 單位 | 範圍 | 說明 |
+| --- | --- | --- | --- | --- |
+| `radiator_area_m2` | float | m² | 0.05 到 1.5 | 散熱器芯面積 |
+| `inlet_area_m2` | float | m² | 0.005 到 0.15 | 進氣口面積 |
+
+### 3.8 `weight`
+
+| 欄位 | 型別 | 單位 | 範圍 | 說明 |
+| --- | --- | --- | --- | --- |
+| `fuel_mass_kg` | float | kg | 0 到 250 | 起跑時的燃油量 |
+| `ballast_mass_kg` | float | kg | 0 到 200 | 壓艙配重 |
+| `ballast_x_frac` | float | 無因次 | 0 到 1 | 配重位置，0 在前軸、1 在後軸 |
+| `ballast_height_m` | float | m | 0.05 到 1.0 | 配重離地高度 |
+
+### 3.9 `livery`
+
+| 欄位 | 型別 | 範圍或列舉 | 說明 |
+| --- | --- | --- | --- |
+| `primary_color` | string | 符合 `^#[0-9a-f]{6}$` | 主色。輸入允許大寫，驗證後一律轉為小寫 |
+| `secondary_color` | string | 同上 | 副色 |
+| `pattern` | enum | `solid`、`stripe`、`checker`、`gradient` | 圖案 |
+| `number` | int | 0 到 99 | 車號 |
+
+車體造型（車鼻、側箱）要等 S6 做 3D 時以新版本增補，v1 沒有這些欄位。
+
+### 3.10 跨欄位規則
+
+任何一條不成立，驗證就失敗，錯誤路徑指向第一個違規欄位。
+
+| 編號 | 規則 |
+| --- | --- |
+| C1 | `aspiration` 為 `na` 時，`boost_ratio` 必須等於 1.0；為 `turbo` 時必須大於 1.0 |
+| C2 | `gear_ratios` 必須嚴格遞減 |
+| C3 | `ers_capacity_J` 為 0 時，`ers_power_W` 必須為 0；大於 0 時，`ers_power_W` 必須大於 0 |
+| C4 | `ride_height_front_m` 與 `ride_height_rear_m` 的差不得超過 0.10 m |
+| C5 | `track_front_m` 與 `track_rear_m` 都必須小於 `wheelbase_m`（避免明顯荒謬的車體比例） |
+| C6 | `unlocks` 在 `schema_version = 1` 只能是空陣列，且元素不得重複 |
+
+### 3.11 範例
+
+下列數字只是格式範例，不是校準值，也不代表任何真實車輛。
+
+```json
+{
+  "schema_version": 1,
+  "power_unit": {
+    "cylinders": 6,
+    "displacement_m3": 0.0016,
+    "aspiration": "turbo",
+    "boost_ratio": 3.0,
+    "max_rpm": 15000.0,
+    "gear_ratios": [12.0, 9.2, 7.4, 6.1, 5.2, 4.5, 4.0, 3.6],
+    "ers_capacity_J": 4000000.0,
+    "ers_power_W": 120000.0
+  },
+  "aero": {
+    "front_wing": { "elements": 3, "angle_deg": 12.0, "area_m2": 0.45 },
+    "rear_wing": { "elements": 2, "angle_deg": 15.0, "area_m2": 0.55 },
+    "diffuser_angle_deg": 14.0,
+    "ride_height_front_m": 0.03,
+    "ride_height_rear_m": 0.07,
+    "frontal_area_m2": 1.4
+  },
+  "chassis": {
+    "wheelbase_m": 3.6,
+    "track_front_m": 1.6,
+    "track_rear_m": 1.55,
+    "monocoque_material": "carbon_composite",
+    "suspension_type": "pushrod",
+    "spring_rate_front_Npm": 200000.0,
+    "spring_rate_rear_Npm": 150000.0,
+    "damper_rate_front_Nspm": 8000.0,
+    "damper_rate_rear_Nspm": 7000.0,
+    "arb_front_Nm_per_rad": 30000.0,
+    "arb_rear_Nm_per_rad": 20000.0
+  },
+  "tires": {
+    "compound": "medium",
+    "front_width_m": 0.305,
+    "rear_width_m": 0.405,
+    "rolling_radius_m": 0.33
+  },
+  "brakes": {
+    "disc_diameter_m": 0.3,
+    "material": "carbon_carbon",
+    "bias_front": 0.58
+  },
+  "cooling": {
+    "radiator_area_m2": 0.4,
+    "inlet_area_m2": 0.05
+  },
+  "weight": {
+    "fuel_mass_kg": 100.0,
+    "ballast_mass_kg": 0.0,
+    "ballast_x_frac": 0.5,
+    "ballast_height_m": 0.2
+  },
+  "livery": {
+    "primary_color": "#d4202a",
+    "secondary_color": "#111111",
+    "pattern": "stripe",
+    "number": 7
+  },
+  "unlocks": []
+}
+```
+
+## 4. Track
+
+賽道以固定弧長間距的取樣點表示。賽道檔不存「快速版」，快速模式由模擬器自行降採樣到約 25 m 一段。
+
+| 欄位 | 型別 | 單位 | 範圍 | 說明 |
+| --- | --- | --- | --- | --- |
+| `schema_version` | int | | 固定 1 | |
+| `slug` | string | | 符合 `^[a-z0-9-]{1,40}$` | 唯一識別，對應 `tracks.slug` |
+| `name` | string | | 1 到 60 字 | 顯示名稱 |
+| `source` | string | | 不可為空 | 賽道資料的出處，自製賽道寫 `original` |
+| `downforce_class` | enum | | `low`、`mid`、`high` | 這條賽道偏好的下壓力等級，起步 3 條各一 |
+| `closed` | bool | | | 是否為封閉圈。單圈模擬只接受 `true` |
+| `ds_m` | float | m | 0.5 到 5.0 | 取樣間距 |
+| `x_m`、`y_m` | float[] | m | | 賽道中心線座標，俯視圖與動畫使用 |
+| `curvature_1pm` | float[] | 1/m | 絕對值不超過 0.2 | 帶號曲率，左彎為正 |
+| `grade` | float[] | 無因次 | -0.3 到 0.3 | 坡度（升高除以水平距離），上坡為正 |
+| `bank_rad` | float[] | rad | -0.5 到 0.5 | 側傾（超高），彎心側較低為正 |
+| `friction_scale` | float[] | 無因次 | 0.5 到 1.5 | 路面抓地倍率，1.0 為基準 |
+| `sectors` | object[] | | 2 到 5 個 | 分段，每項 `{ "name": string, "start_s_m": float }` |
+
+陣列規則：
+
+- 以上五個陣列長度相同，記為 `n`，且 `n` 至少 20。
+- 每個取樣點的弧長為 `s_m[i] = i × ds_m`，賽道總長 `length_m = n × ds_m`（封閉圈）。`s_m` 不存進檔案，由 `ds_m` 推得。
+- `sectors` 的 `start_s_m` 嚴格遞增，第一項必須是 0，最後一項必須小於 `length_m`。
+- 封閉圈的一致性：曲率沿弧長積分應約等於 ±2π（誤差不超過 0.05 rad），且終點與起點的距離不超過 `ds_m`。違規的賽道檔不得載入。
+
+## 5. 模擬
+
+### 5.1 請求
+
+`POST /api/simulate` 的請求本文為 `SimRequest`：
+
+| 欄位 | 型別 | 說明 |
+| --- | --- | --- |
+| `car` | CarSpec 或 `{ "car_version_id": int }` | 直接給規格，或引用已存檔的版本 |
+| `test_type` | enum | `wind`、`straight`、`corner`、`lap` |
+| `fidelity` | enum | `full` 或 `fast`。`full` 用賽道原始取樣，`fast` 降採樣到約 25 m，兩者物理相同 |
+| `track_slug` | string 或 null | `lap` 必填，其餘必須為 null |
+| `params` | object 或 null | 依 `test_type` 而定，見下表 |
+
+`TestParams`：
+
+| `test_type` | 欄位 | 範圍 | 預設 | 說明 |
+| --- | --- | --- | --- | --- |
+| `wind` | `speeds_mps` | 1 到 60 個值，每個 5 到 150，嚴格遞增 | 20 到 100，間隔 10 | 掃描的車速 |
+| `straight` | `mode` | `accel`、`brake` | `accel` | 加速或煞停 |
+| `straight` | `v_start_mps`、`v_end_mps` | 0 到 150 | accel：0 到 83.333；brake：83.333 到 0 | 起訖速度。accel 要求 `v_end > v_start`，brake 要求 `v_end < v_start` |
+| `corner` | `radius_m` | 10 到 1000 | 100 | 定半徑迴旋的半徑 |
+| `lap` | 無 | | | `params` 必須為 null |
+
+### 5.2 SimResult 共同欄位
+
+`SimResult` 以 `test_type` 區分四種型態，每種都含下列共同欄位：
+
+| 欄位 | 型別 | 說明 |
+| --- | --- | --- |
+| `schema_version` | int | 固定 1 |
+| `test_type` | enum | `wind`、`straight`、`corner`、`lap` |
+| `fidelity` | enum | `full` 或 `fast` |
+| `model_version` | string | 格式 `sim-<等級>-<語意版本>+cal.<校準雜湊前 8 碼>`，例如 `sim-L2-0.1.0+cal.1a2b3c4d` |
+| `spec_hash` | string | 這輛車的雜湊（第 7 節） |
+| `track_slug` | string 或 null | 僅 `lap` 有值 |
+| `summary` | CarSummary | 模擬器由零件算出的整車數字 |
+| `warnings` | Warning[] | 超溫、降功率等事件 |
+
+`CarSummary`（皆為模擬輸出，不是玩家輸入）：
+
+| 欄位 | 單位 | 說明 |
+| --- | --- | --- |
+| `total_mass_kg` | kg | 含燃油、配重與車手 |
+| `cg_height_m` | m | 質心高度 |
+| `weight_front_frac` | 無因次 | 前軸重量比例，0 到 1 |
+| `peak_power_W` | W | 峰值功率（含 ERS 時為合計） |
+| `peak_torque_Nm` | N·m | 峰值扭力 |
+| `downforce_ref_N` | N | 在參考車速的下壓力 |
+| `drag_ref_N` | N | 在參考車速的阻力 |
+| `aero_balance_front_frac` | 無因次 | 下壓力在前軸的比例 |
+
+參考車速固定為 `REF_SPEED_MPS = 50.0`。
+
+`Warning`：
+
+| 欄位 | 型別 | 說明 |
+| --- | --- | --- |
+| `code` | enum | 見附錄 A.3 |
+| `at_s_m` | float | 發生位置（弧長），`wind` 為 null |
+| `severity` | enum | `info`、`warn`、`critical` |
+
+警告只用代碼，不放自由文字，說明文字由前端依代碼對照。
+
+### 5.3 時間序列 `TimeSeries`
+
+`straight`、`corner`、`lap` 都含一份 `samples`，所有陣列長度相同（記為 `N`，至少 2）：
+
+| 陣列 | 型別 | 單位 | 說明 |
+| --- | --- | --- | --- |
+| `s_m` | float | m | 弧長，嚴格遞增 |
+| `t_s` | float | s | 時間，嚴格遞增，第一項為 0 |
+| `x_m`、`y_m` | float | m | 位置。`lap` 取自賽道；`straight` 為沿 x 軸的直線；`corner` 為定半徑圓弧 |
+| `v_mps` | float | m/s | 速度，不得為負 |
+| `gear` | int | | 檔位，0 為空檔 |
+| `rpm` | float | rpm | 引擎轉速 |
+| `throttle` | float | 0 到 1 | 油門 |
+| `brake` | float | 0 到 1 | 煞車 |
+| `ax_g`、`ay_g` | float | g | 縱向與側向加速度 |
+| `fz_front_N`、`fz_rear_N` | float | N | 前後軸法向負荷 |
+| `tire_temp_front_C`、`tire_temp_rear_C` | float | °C | 輪胎溫度 |
+| `engine_temp_C` | float | °C | 引擎溫度 |
+| `brake_temp_C` | float | °C | 煞車碟溫度 |
+| `ers_soc` | float | 0 到 1 | ERS 電量比例 |
+| `drive_state` | int | | 狀態代碼，見附錄 A.4，供動畫著色 |
+
+序列不變量（測試必須檢查）：
+
+- 理想車手不會同時踩油門與煞車：每個取樣點 `throttle × brake = 0`。
+- `t_s` 的最後一項等於該測試的耗時（`lap` 即圈速）。
+- 所有數值為有限值。
+
+### 5.4 四種結果
+
+**`lap`**
+
+| 欄位 | 單位 | 說明 |
+| --- | --- | --- |
+| `lap_time_s` | s | 圈速，等於 `samples.t_s` 的最後一項 |
+| `sector_times_s` | s | 與賽道 `sectors` 一一對應，總和等於 `lap_time_s`（誤差不超過 1e-9） |
+| `v_max_mps`、`v_min_mps` | m/s | 最高與最低速 |
+| `ay_max_g` | g | 最大側向加速度 |
+| `ax_brake_max_g` | g | 最大煞車減速度（正值） |
+| `tire_temp_max_C`、`engine_temp_max_C` | °C | 全圈最高溫 |
+| `reliability_index` | 0 到 1 | 由熱與負荷累積換算的可靠度，1 為最可靠 |
+| `samples` | TimeSeries | 見 5.3 |
+
+**`straight`**
+
+| 欄位 | 單位 | 說明 |
+| --- | --- | --- |
+| `mode` | | `accel` 或 `brake` |
+| `duration_s` | s | 耗時 |
+| `distance_m` | m | 距離 |
+| `v_end_mps` | m/s | 結束速度 |
+| `samples` | TimeSeries | 見 5.3 |
+
+**`corner`**
+
+| 欄位 | 單位 | 說明 |
+| --- | --- | --- |
+| `radius_m` | m | 迴旋半徑 |
+| `v_max_mps` | m/s | 該半徑下的最高通過速度 |
+| `ay_max_g` | g | 最大側向加速度 |
+| `balance` | enum | `understeer`、`neutral`、`oversteer` |
+| `understeer_gradient_deg_per_g` | deg/g | 不足轉向梯度，正為不足 |
+| `samples` | TimeSeries | 見 5.3 |
+
+`balance` 的判定：梯度絕對值小於 0.05 deg/g 為 `neutral`，門檻是初始值。
+
+**`wind`**
+
+| 欄位 | 單位 | 說明 |
+| --- | --- | --- |
+| `speed_mps` | m/s | 掃描的車速，長度為 `M` |
+| `downforce_N` | N | 各車速的下壓力 |
+| `drag_N` | N | 各車速的阻力 |
+| `balance_front_frac` | 無因次 | 各車速的前軸下壓力比例 |
+| `lift_drag_ratio` | 無因次 | 下壓力除以阻力 |
+
+`wind` 沒有 `samples`，上述陣列長度皆為 `M`。
+
+## 6. 即時預估
+
+`POST /api/estimate` 使用 `fast` 精度，回傳目前車與基準車的差值。
+
+請求：
+
+| 欄位 | 型別 | 說明 |
+| --- | --- | --- |
+| `car` | CarSpec | 目前的設計 |
+| `base` | CarSpec、`{ "car_version_id": int }` 或 null | 基準車。null 時用範例車 |
+| `track_slug` | string | 用來預估圈速的賽道 |
+
+回應 `EstimateResult`：
+
+| 欄位 | 型別 | 說明 |
+| --- | --- | --- |
+| `fidelity` | string | 固定 `fast` |
+| `model_version` | string | 與 SimResult 相同格式 |
+| `current` | Metrics | 目前車的指標 |
+| `base` | Metrics | 基準車的指標 |
+| `delta` | Metrics | `current − base`，逐欄相減 |
+| `uncertainty_pct` | float | 預估圈速的誤差範圍（百分比），由 fast 與 full 的實測差距統計而來 |
+| `main_cost` | string 或 null | 這項改動的主要代價，值為指標欄位名稱，例如 `v_max_mps` |
+
+`Metrics`：
+
+| 欄位 | 單位 | 來源 |
+| --- | --- | --- |
+| `lap_time_s` | s | 單圈 |
+| `v_max_mps` | m/s | 單圈 |
+| `ay_max_g` | g | 單圈 |
+| `brake_dist_300_0_m` | m | 直線煞停（300 km/h 煞到 0，即 83.333 m/s） |
+| `tire_temp_max_C` | °C | 單圈 |
+| `engine_temp_max_C` | °C | 單圈 |
+| `reliability_index` | 0 到 1 | 單圈 |
+| `downforce_ref_N` | N | `CarSummary` |
+| `drag_ref_N` | N | `CarSummary` |
+| `total_mass_kg` | kg | `CarSummary` |
+| `peak_power_W` | W | `CarSummary` |
+
+「預估與實測的差距」由同一個函式 `metrics_from_results(lap, straight_brake)` 從完整測試的 SimResult 算出 `Metrics`，再與 `current` 比較，因此兩者欄位一定一致。
+
+參數掃描（拖動滑桿後的最佳區間曲線）建議使用 `POST /api/estimate/sweep`，但目前不在 S3 的 API 表中，列入第 11 節的待決事項。
+
+## 7. 雜湊與快取
+
+### 7.1 `spec_hash`
+
+由**後端**計算，前端不得自算（JavaScript 與 Python 的浮點數字串化不同）。步驟：
+
+1. 遷移到目前版本，再以 Pydantic 驗證。
+2. `model_dump(mode="json")`。
+3. 把 `-0.0` 轉為 `0.0`。顏色已在驗證時轉為小寫。
+4. 以 `json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)` 序列化，編碼為 UTF-8。
+5. 取 SHA-256，輸出小寫十六進位。
+
+`spec_hash` 涵蓋全部欄位，包含 `livery`。這代表只改顏色也會得到新的雜湊，物理結果快取會失效（見第 11 節第 1 項）。
+
+### 7.2 快取鍵
+
+`runs` 的唯一鍵為 `(spec_hash, track_id, test_type, fidelity, model_version)`，其中 `model_version` 內含校準雜湊前 8 碼，因此：
+
+- **任何會改變數值輸出的程式變更，必須提高 `model_version` 的語意版本。**
+- **校準資料表有任何異動，`model_version` 會自動改變**，舊快取不會被誤用。
+- 風洞、直線與彎道的結果也存入 `runs`，其 `track_id` 使用保留賽道 `__none__`（S3 的 migration 預先插入）。
+
+## 8. 版本與遷移
+
+| 規則 | 說明 |
+| --- | --- |
+| 只增不減 | 新版本只能新增欄位且必須有預設值，或放寬範圍；不得刪除或改名欄位 |
+| 遷移函式 | 每個版本差距對應一個純函式 `migrate_vN_to_vM(dict) -> dict`，放在 `schemas/migrations.py` |
+| 存檔不改寫 | `car_versions` 為 append-only，舊版資料原樣保留，載入時才遷移 |
+| 版本號 | 文件版本用語意版本（本文 v0.1.0）。`schema_version` 只在欄位結構變動時加 1 |
+| 變更流程 | 先在 `docs/decisions/` 寫提案，更新本文件，再改程式與 fixtures，最後跑全部契約測試 |
+
+## 9. API 信封與錯誤
+
+### 9.1 `POST /api/simulate` 回應
+
+| 欄位 | 型別 | 說明 |
+| --- | --- | --- |
+| `run_id` | int | `runs.id` |
+| `cached` | bool | 是否命中快取 |
+| `elapsed_ms` | float | 耗時。放在信封而不是 SimResult，以維持結果的確定性 |
+| `result` | SimResult | 第 5 節 |
+
+### 9.2 錯誤
+
+所有錯誤回應使用同一種形狀：
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "請求內容不符合契約",
+    "details": [
+      { "path": "power_unit.boost_ratio", "reason": "aspiration 為 na 時必須等於 1.0" }
+    ]
+  }
+}
+```
+
+| `code` | HTTP | 說明 |
+| --- | --- | --- |
+| `validation_error` | 422 | 欄位或跨欄位規則不符。`details` 的 `path` 以點號連接，陣列索引用方括號 |
+| `not_found` | 404 | 車、版本、賽道或零件不存在 |
+| `forbidden` | 403 | 嘗試存取不屬於該玩家的資源 |
+| `conflict` | 409 | 違反唯一性或附加限制 |
+| `bad_request` | 400 | 缺少 `X-Player-Id` 標頭等 |
+| `internal_error` | 500 | 未預期的錯誤，不洩漏內部細節 |
+
+### 9.3 預算與零件目錄（草案）
+
+`parts_catalog` 的每一列對應一個 CarSpec 欄位，`key` 為該欄位的 JSON 路徑，例如 `aero.front_wing.angle_deg`。
+
+- `min_value`、`max_value` 是「玩家可調範圍」，必須落在第 3 節的驗證範圍之內，不得超出。
+- 離散欄位（`aspiration`、`compound` 等）每個選項各一列，`key` 為 `路徑=值`，例如 `tires.compound=soft`。
+- 花費規則的初始草案：離散選項的花費為該列 `cost`；連續欄位的花費由 0（在 `min_value`）線性增加到 `cost`（在 `max_value`）。這個規則在 S4 實作預算系統時，依手感調整。
+
+## 10. 與 Agent 開發計劃書草案的差異
+
+Agent 開發計劃書第 4 節的 TypeScript 草案是早期版本，與本文件衝突時以本文件為準。
+
+| 項目 | 草案 | 本文件 | 原因 |
+| --- | --- | --- | --- |
+| 命名 | camelCase | snake_case | 後端是 Python，型別由 OpenAPI 產生 |
+| 質量、重心、前軸重量比 | CarSpec 輸入 | `CarSummary` 輸出 | 由零件算出才有取捨，也避免玩家直接填數字 |
+| `budget` | 在 CarSpec 內 | 移出 | 花費是零件目錄與規格的衍生值，不是設計本身 |
+| 輪胎 | 單一 `width_m` | 前後各一，加滾動半徑 | 前後胎寬不同，且滾動半徑影響車速 |
+| 離地高度 | 單一值 | 前後各一 | 傾角（rake）影響空力 |
+| 配重 | 無 | `weight` 區塊含位置與高度 | 企劃書列有壓艙配重 |
+| 解鎖項 | 無 | 保留 `unlocks` | 給風扇車、六輪等 |
+| 引擎 | `engine: string` | `cylinders`、`aspiration`、`boost_ratio` 等 | 字串無法驗證與模擬 |
+| 運行位置 | Web Worker | Python 後端 | 依 Vibe 開發計畫書的決定 |
+
+## 11. 待決事項
+
+| 編號 | 問題 | 建議 | 影響階段 |
+| --- | --- | --- | --- |
+| OQ-1 | 只改顏色是否要讓物理快取失效？ | 新增 `sim_hash`（排除 `livery` 的雜湊）當快取鍵，`spec_hash` 保留給存檔識別。這會改動 `runs` 的欄位 | S1、S3 |
+| OQ-2 | 零件質量如何來？ | 由 `calibration` 提供各零件的質量與材料密度，模擬器加總。需要出處 | S2 |
+| OQ-3 | 第 3 節各範圍是否過寬或過窄？ | 你過目一次，S2 開始前定案 | S1、S2 |
+| OQ-4 | 預算花費規則 | 依 9.3 的草案實作，S4 試玩後調整 | S4 |
+| OQ-5 | 是否提供 `POST /api/estimate/sweep`？ | 建議提供，S3 一併加入 | S3、S4 |
+| OQ-6 | 賽道資料的來源 | 起步 3 條自製，`source` 寫 `original` | S3 |
+| OQ-7 | `fast` 與 `full` 圈速差的門檻（目前採 2%）是否合理？ | S3 量測後調整，並把實測統計寫進 `uncertainty_pct` | S3 |
+| OQ-8 | 單圈 SimResult 的大小（取樣點數乘上 19 條陣列） | S3 量測回應大小，過大時考慮抽稀或壓縮 | S3、S5 |
+
+## 12. 契約測試要求
+
+S1 必須讓下列測試全部通過，且之後每個階段都不得讓它們失敗。fixtures 放在 `shared/fixtures/`，前後端共用。
+
+| 測試 | 內容 |
+| --- | --- |
+| 範例通過 | 3.11 的範例通過驗證；範例車三輛全部通過 |
+| 未知欄位 | 多一個欄位就被拒絕 |
+| 邊界 | 每個範圍欄位的最小值與最大值通過，略低與略高被拒絕 |
+| 跨欄位 | C1 到 C6 各有一個通過與一個失敗的案例 |
+| 列舉 | 非法列舉值被拒絕 |
+| 型別 | `NaN`、`Infinity`、字串數字被拒絕 |
+| 顏色 | 大寫色碼轉為小寫；非 `#rrggbb` 被拒絕 |
+| 雜湊穩定 | 鍵順序、空白、`-0.0`、整數與浮點寫法不同的等價輸入，雜湊相同 |
+| 雜湊敏感 | 任一欄位改一個最小單位，雜湊就不同 |
+| 往返 | 存入 `car_versions` 再讀出，驗證後雜湊不變 |
+| Schema 快照 | 匯出的 JSON Schema 與提交的 `contract.schema.json` 一致，不一致即失敗 |
+| 型別同步 | `make gen-types` 後前端型別無差異 |
+| 遷移 | 預留 v0 到 v1 的遷移測試骨架，目前只有恆等案例 |
+| 錯誤格式 | 每個 `code` 都有一個案例，且符合 9.2 的形狀 |
+| 賽道 | 第 4 節的陣列長度、封閉性與分段規則各有通過與失敗案例 |
+| SimResult 不變量 | 5.3 的序列不變量，用手寫的假 SimResult 驗證 |
+
+## 附錄 A：列舉與代碼
+
+### A.1 CarSpec 列舉
+
+| 欄位 | 值 |
+| --- | --- |
+| `aspiration` | `na`、`turbo` |
+| `monocoque_material` | `aluminium`、`carbon_composite`、`titanium` |
+| `suspension_type` | `pushrod`、`pullrod` |
+| `compound` | `soft`、`medium`、`hard` |
+| `brakes.material` | `steel`、`carbon_carbon` |
+| `livery.pattern` | `solid`、`stripe`、`checker`、`gradient` |
+
+### A.2 其他列舉
+
+| 名稱 | 值 |
+| --- | --- |
+| `test_type` | `wind`、`straight`、`corner`、`lap` |
+| `fidelity` | `full`、`fast` |
+| `downforce_class` | `low`、`mid`、`high` |
+| `balance` | `understeer`、`neutral`、`oversteer` |
+| `severity` | `info`、`warn`、`critical` |
+
+### A.3 警告代碼
+
+| 代碼 | 意義 |
+| --- | --- |
+| `engine_overtemp` | 引擎超溫 |
+| `tire_overtemp` | 輪胎過熱 |
+| `tire_cold` | 輪胎溫度過低，抓地力下降 |
+| `brake_fade` | 煞車熱衰退 |
+| `power_derate` | 因超溫而降功率 |
+| `ers_depleted` | ERS 電量耗盡 |
+| `traction_limited` | 出彎時牽引力受限 |
+| `reliability_low` | 可靠度低於門檻 |
+
+### A.4 `drive_state` 代碼
+
+| 值 | 名稱 | 動畫著色 |
+| --- | --- | --- |
+| 0 | `coast` | 灰 |
+| 1 | `accelerate` | 綠 |
+| 2 | `brake` | 紅 |
+| 3 | `limit` | 黃，表示已達抓地極限（接近滑移） |
+
+### A.5 常數
+
+| 名稱 | 值 | 說明 |
+| --- | --- | --- |
+| `G` | 9.80665 m/s² | 標準重力 |
+| `REF_SPEED_MPS` | 50.0 m/s | 下壓力與阻力的參考車速 |
+| `V_300KPH_MPS` | 83.333 m/s | 300 km/h |
+| 空氣密度等環境常數 | 見 `calibration` | 不在契約內，需有出處 |

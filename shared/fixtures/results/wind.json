@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "test_type": "wind",
+  "fidelity": "full",
+  "model_version": "sim-L2-0.1.0+cal.1a2b3c4d",
+  "spec_hash": "ce0748c12c9095e6fb697c4bc48aa0ced9bdd9004fa77704d092dd6d0996f441",
+  "track_slug": null,
+  "summary": {
+    "total_mass_kg": 900.0,
+    "cg_height_m": 0.3,
+    "weight_front_frac": 0.45,
+    "peak_power_W": 700000.0,
+    "peak_torque_Nm": 600.0,
+    "downforce_ref_N": 5000.0,
+    "drag_ref_N": 1500.0,
+    "aero_balance_front_frac": 0.42
+  },
+  "warnings": [{ "code": "reliability_low", "at_s_m": null, "severity": "warn" }],
+  "speed_mps": [20.0, 50.0, 80.0],
+  "downforce_N": [800.0, 5000.0, 12800.0],
+  "drag_N": [240.0, 1500.0, 3840.0],
+  "balance_front_frac": [0.42, 0.42, 0.41],
+  "lift_drag_ratio": [3.33, 3.33, 3.33]
+}

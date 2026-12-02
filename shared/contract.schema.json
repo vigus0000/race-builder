@@ -1,0 +1,1324 @@
+{
+  "CarSpec": {
+    "$defs": {
+      "Aero": {
+        "additionalProperties": false,
+        "properties": {
+          "diffuser_angle_deg": {
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Diffuser Angle Deg",
+            "type": "number"
+          },
+          "front_wing": {
+            "$ref": "#/$defs/Wing"
+          },
+          "frontal_area_m2": {
+            "maximum": 2.5,
+            "minimum": 0.6,
+            "title": "Frontal Area M2",
+            "type": "number"
+          },
+          "rear_wing": {
+            "$ref": "#/$defs/Wing"
+          },
+          "ride_height_front_m": {
+            "maximum": 0.15,
+            "minimum": 0.01,
+            "title": "Ride Height Front M",
+            "type": "number"
+          },
+          "ride_height_rear_m": {
+            "maximum": 0.2,
+            "minimum": 0.01,
+            "title": "Ride Height Rear M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "front_wing",
+          "rear_wing",
+          "diffuser_angle_deg",
+          "ride_height_front_m",
+          "ride_height_rear_m",
+          "frontal_area_m2"
+        ],
+        "title": "Aero",
+        "type": "object"
+      },
+      "Brakes": {
+        "additionalProperties": false,
+        "properties": {
+          "bias_front": {
+            "maximum": 0.8,
+            "minimum": 0.3,
+            "title": "Bias Front",
+            "type": "number"
+          },
+          "disc_diameter_m": {
+            "maximum": 0.45,
+            "minimum": 0.2,
+            "title": "Disc Diameter M",
+            "type": "number"
+          },
+          "material": {
+            "enum": [
+              "steel",
+              "carbon_carbon"
+            ],
+            "title": "Material",
+            "type": "string"
+          }
+        },
+        "required": [
+          "disc_diameter_m",
+          "material",
+          "bias_front"
+        ],
+        "title": "Brakes",
+        "type": "object"
+      },
+      "Chassis": {
+        "additionalProperties": false,
+        "properties": {
+          "arb_front_Nm_per_rad": {
+            "maximum": 200000.0,
+            "minimum": 0.0,
+            "title": "Arb Front Nm Per Rad",
+            "type": "number"
+          },
+          "arb_rear_Nm_per_rad": {
+            "maximum": 200000.0,
+            "minimum": 0.0,
+            "title": "Arb Rear Nm Per Rad",
+            "type": "number"
+          },
+          "damper_rate_front_Nspm": {
+            "maximum": 50000.0,
+            "minimum": 1000.0,
+            "title": "Damper Rate Front Nspm",
+            "type": "number"
+          },
+          "damper_rate_rear_Nspm": {
+            "maximum": 50000.0,
+            "minimum": 1000.0,
+            "title": "Damper Rate Rear Nspm",
+            "type": "number"
+          },
+          "monocoque_material": {
+            "enum": [
+              "aluminium",
+              "carbon_composite",
+              "titanium"
+            ],
+            "title": "Monocoque Material",
+            "type": "string"
+          },
+          "spring_rate_front_Npm": {
+            "maximum": 800000.0,
+            "minimum": 20000.0,
+            "title": "Spring Rate Front Npm",
+            "type": "number"
+          },
+          "spring_rate_rear_Npm": {
+            "maximum": 800000.0,
+            "minimum": 20000.0,
+            "title": "Spring Rate Rear Npm",
+            "type": "number"
+          },
+          "suspension_type": {
+            "enum": [
+              "pushrod",
+              "pullrod"
+            ],
+            "title": "Suspension Type",
+            "type": "string"
+          },
+          "track_front_m": {
+            "maximum": 2.4,
+            "minimum": 1.2,
+            "title": "Track Front M",
+            "type": "number"
+          },
+          "track_rear_m": {
+            "maximum": 2.4,
+            "minimum": 1.2,
+            "title": "Track Rear M",
+            "type": "number"
+          },
+          "wheelbase_m": {
+            "maximum": 4.5,
+            "minimum": 2.0,
+            "title": "Wheelbase M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "wheelbase_m",
+          "track_front_m",
+          "track_rear_m",
+          "monocoque_material",
+          "suspension_type",
+          "spring_rate_front_Npm",
+          "spring_rate_rear_Npm",
+          "damper_rate_front_Nspm",
+          "damper_rate_rear_Nspm",
+          "arb_front_Nm_per_rad",
+          "arb_rear_Nm_per_rad"
+        ],
+        "title": "Chassis",
+        "type": "object"
+      },
+      "Cooling": {
+        "additionalProperties": false,
+        "properties": {
+          "inlet_area_m2": {
+            "maximum": 0.15,
+            "minimum": 0.005,
+            "title": "Inlet Area M2",
+            "type": "number"
+          },
+          "radiator_area_m2": {
+            "maximum": 1.5,
+            "minimum": 0.05,
+            "title": "Radiator Area M2",
+            "type": "number"
+          }
+        },
+        "required": [
+          "radiator_area_m2",
+          "inlet_area_m2"
+        ],
+        "title": "Cooling",
+        "type": "object"
+      },
+      "Livery": {
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "maximum": 99,
+            "minimum": 0,
+            "title": "Number",
+            "type": "integer"
+          },
+          "pattern": {
+            "enum": [
+              "solid",
+              "stripe",
+              "checker",
+              "gradient"
+            ],
+            "title": "Pattern",
+            "type": "string"
+          },
+          "primary_color": {
+            "title": "Primary Color",
+            "type": "string"
+          },
+          "secondary_color": {
+            "title": "Secondary Color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "primary_color",
+          "secondary_color",
+          "pattern",
+          "number"
+        ],
+        "title": "Livery",
+        "type": "object"
+      },
+      "PowerUnit": {
+        "additionalProperties": false,
+        "properties": {
+          "aspiration": {
+            "enum": [
+              "na",
+              "turbo"
+            ],
+            "title": "Aspiration",
+            "type": "string"
+          },
+          "boost_ratio": {
+            "maximum": 4.0,
+            "minimum": 1.0,
+            "title": "Boost Ratio",
+            "type": "number"
+          },
+          "cylinders": {
+            "maximum": 16,
+            "minimum": 2,
+            "title": "Cylinders",
+            "type": "integer"
+          },
+          "displacement_m3": {
+            "maximum": 0.012,
+            "minimum": 0.0005,
+            "title": "Displacement M3",
+            "type": "number"
+          },
+          "ers_capacity_J": {
+            "maximum": 50000000.0,
+            "minimum": 0.0,
+            "title": "Ers Capacity J",
+            "type": "number"
+          },
+          "ers_power_W": {
+            "maximum": 1500000.0,
+            "minimum": 0.0,
+            "title": "Ers Power W",
+            "type": "number"
+          },
+          "gear_ratios": {
+            "items": {
+              "maximum": 30.0,
+              "minimum": 1.0,
+              "type": "number"
+            },
+            "maxItems": 10,
+            "minItems": 3,
+            "title": "Gear Ratios",
+            "type": "array"
+          },
+          "max_rpm": {
+            "maximum": 22000.0,
+            "minimum": 4000.0,
+            "title": "Max Rpm",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cylinders",
+          "displacement_m3",
+          "aspiration",
+          "boost_ratio",
+          "max_rpm",
+          "gear_ratios",
+          "ers_capacity_J",
+          "ers_power_W"
+        ],
+        "title": "PowerUnit",
+        "type": "object"
+      },
+      "Tires": {
+        "additionalProperties": false,
+        "properties": {
+          "compound": {
+            "enum": [
+              "soft",
+              "medium",
+              "hard"
+            ],
+            "title": "Compound",
+            "type": "string"
+          },
+          "front_width_m": {
+            "maximum": 0.5,
+            "minimum": 0.2,
+            "title": "Front Width M",
+            "type": "number"
+          },
+          "rear_width_m": {
+            "maximum": 0.55,
+            "minimum": 0.2,
+            "title": "Rear Width M",
+            "type": "number"
+          },
+          "rolling_radius_m": {
+            "maximum": 0.45,
+            "minimum": 0.25,
+            "title": "Rolling Radius M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "compound",
+          "front_width_m",
+          "rear_width_m",
+          "rolling_radius_m"
+        ],
+        "title": "Tires",
+        "type": "object"
+      },
+      "Weight": {
+        "additionalProperties": false,
+        "properties": {
+          "ballast_height_m": {
+            "maximum": 1.0,
+            "minimum": 0.05,
+            "title": "Ballast Height M",
+            "type": "number"
+          },
+          "ballast_mass_kg": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Ballast Mass Kg",
+            "type": "number"
+          },
+          "ballast_x_frac": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Ballast X Frac",
+            "type": "number"
+          },
+          "fuel_mass_kg": {
+            "maximum": 250.0,
+            "minimum": 0.0,
+            "title": "Fuel Mass Kg",
+            "type": "number"
+          }
+        },
+        "required": [
+          "fuel_mass_kg",
+          "ballast_mass_kg",
+          "ballast_x_frac",
+          "ballast_height_m"
+        ],
+        "title": "Weight",
+        "type": "object"
+      },
+      "Wing": {
+        "additionalProperties": false,
+        "properties": {
+          "angle_deg": {
+            "maximum": 45.0,
+            "minimum": 0.0,
+            "title": "Angle Deg",
+            "type": "number"
+          },
+          "area_m2": {
+            "maximum": 1.5,
+            "minimum": 0.05,
+            "title": "Area M2",
+            "type": "number"
+          },
+          "elements": {
+            "maximum": 5,
+            "minimum": 1,
+            "title": "Elements",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "elements",
+          "angle_deg",
+          "area_m2"
+        ],
+        "title": "Wing",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "aero": {
+        "$ref": "#/$defs/Aero"
+      },
+      "brakes": {
+        "$ref": "#/$defs/Brakes"
+      },
+      "chassis": {
+        "$ref": "#/$defs/Chassis"
+      },
+      "cooling": {
+        "$ref": "#/$defs/Cooling"
+      },
+      "livery": {
+        "$ref": "#/$defs/Livery"
+      },
+      "power_unit": {
+        "$ref": "#/$defs/PowerUnit"
+      },
+      "schema_version": {
+        "const": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "tires": {
+        "$ref": "#/$defs/Tires"
+      },
+      "unlocks": {
+        "items": {
+          "type": "string"
+        },
+        "maxItems": 0,
+        "title": "Unlocks",
+        "type": "array"
+      },
+      "weight": {
+        "$ref": "#/$defs/Weight"
+      }
+    },
+    "required": [
+      "schema_version",
+      "power_unit",
+      "aero",
+      "chassis",
+      "tires",
+      "brakes",
+      "cooling",
+      "weight",
+      "livery",
+      "unlocks"
+    ],
+    "title": "CarSpec",
+    "type": "object"
+  },
+  "SimResult": {
+    "$defs": {
+      "CarSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "aero_balance_front_frac": {
+            "title": "Aero Balance Front Frac",
+            "type": "number"
+          },
+          "cg_height_m": {
+            "title": "Cg Height M",
+            "type": "number"
+          },
+          "downforce_ref_N": {
+            "title": "Downforce Ref N",
+            "type": "number"
+          },
+          "drag_ref_N": {
+            "title": "Drag Ref N",
+            "type": "number"
+          },
+          "peak_power_W": {
+            "title": "Peak Power W",
+            "type": "number"
+          },
+          "peak_torque_Nm": {
+            "title": "Peak Torque Nm",
+            "type": "number"
+          },
+          "total_mass_kg": {
+            "title": "Total Mass Kg",
+            "type": "number"
+          },
+          "weight_front_frac": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Weight Front Frac",
+            "type": "number"
+          }
+        },
+        "required": [
+          "total_mass_kg",
+          "cg_height_m",
+          "weight_front_frac",
+          "peak_power_W",
+          "peak_torque_Nm",
+          "downforce_ref_N",
+          "drag_ref_N",
+          "aero_balance_front_frac"
+        ],
+        "title": "CarSummary",
+        "type": "object"
+      },
+      "CornerResult": {
+        "additionalProperties": false,
+        "properties": {
+          "ay_max_g": {
+            "title": "Ay Max G",
+            "type": "number"
+          },
+          "balance": {
+            "enum": [
+              "understeer",
+              "neutral",
+              "oversteer"
+            ],
+            "title": "Balance",
+            "type": "string"
+          },
+          "fidelity": {
+            "enum": [
+              "full",
+              "fast"
+            ],
+            "title": "Fidelity",
+            "type": "string"
+          },
+          "model_version": {
+            "pattern": "^sim-L[0-9]+-[0-9]+\\.[0-9]+\\.[0-9]+\\+cal\\.[0-9a-f]{8}$",
+            "title": "Model Version",
+            "type": "string"
+          },
+          "radius_m": {
+            "title": "Radius M",
+            "type": "number"
+          },
+          "samples": {
+            "$ref": "#/$defs/TimeSeries"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "spec_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Spec Hash",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/$defs/CarSummary"
+          },
+          "test_type": {
+            "const": "corner",
+            "title": "Test Type",
+            "type": "string"
+          },
+          "track_slug": {
+            "title": "Track Slug",
+            "type": "null"
+          },
+          "understeer_gradient_deg_per_g": {
+            "title": "Understeer Gradient Deg Per G",
+            "type": "number"
+          },
+          "v_max_mps": {
+            "title": "V Max Mps",
+            "type": "number"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/Warning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "fidelity",
+          "model_version",
+          "spec_hash",
+          "summary",
+          "warnings",
+          "test_type",
+          "track_slug",
+          "radius_m",
+          "v_max_mps",
+          "ay_max_g",
+          "balance",
+          "understeer_gradient_deg_per_g",
+          "samples"
+        ],
+        "title": "CornerResult",
+        "type": "object"
+      },
+      "LapResult": {
+        "additionalProperties": false,
+        "properties": {
+          "ax_brake_max_g": {
+            "minimum": 0.0,
+            "title": "Ax Brake Max G",
+            "type": "number"
+          },
+          "ay_max_g": {
+            "title": "Ay Max G",
+            "type": "number"
+          },
+          "engine_temp_max_C": {
+            "title": "Engine Temp Max C",
+            "type": "number"
+          },
+          "fidelity": {
+            "enum": [
+              "full",
+              "fast"
+            ],
+            "title": "Fidelity",
+            "type": "string"
+          },
+          "lap_time_s": {
+            "title": "Lap Time S",
+            "type": "number"
+          },
+          "model_version": {
+            "pattern": "^sim-L[0-9]+-[0-9]+\\.[0-9]+\\.[0-9]+\\+cal\\.[0-9a-f]{8}$",
+            "title": "Model Version",
+            "type": "string"
+          },
+          "reliability_index": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Reliability Index",
+            "type": "number"
+          },
+          "samples": {
+            "$ref": "#/$defs/TimeSeries"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "sector_times_s": {
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 5,
+            "minItems": 2,
+            "title": "Sector Times S",
+            "type": "array"
+          },
+          "spec_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Spec Hash",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/$defs/CarSummary"
+          },
+          "test_type": {
+            "const": "lap",
+            "title": "Test Type",
+            "type": "string"
+          },
+          "tire_temp_max_C": {
+            "title": "Tire Temp Max C",
+            "type": "number"
+          },
+          "track_slug": {
+            "pattern": "^[a-z0-9-]{1,40}$",
+            "title": "Track Slug",
+            "type": "string"
+          },
+          "v_max_mps": {
+            "title": "V Max Mps",
+            "type": "number"
+          },
+          "v_min_mps": {
+            "title": "V Min Mps",
+            "type": "number"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/Warning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "fidelity",
+          "model_version",
+          "spec_hash",
+          "summary",
+          "warnings",
+          "test_type",
+          "track_slug",
+          "lap_time_s",
+          "sector_times_s",
+          "v_max_mps",
+          "v_min_mps",
+          "ay_max_g",
+          "ax_brake_max_g",
+          "tire_temp_max_C",
+          "engine_temp_max_C",
+          "reliability_index",
+          "samples"
+        ],
+        "title": "LapResult",
+        "type": "object"
+      },
+      "StraightResult": {
+        "additionalProperties": false,
+        "properties": {
+          "distance_m": {
+            "title": "Distance M",
+            "type": "number"
+          },
+          "duration_s": {
+            "title": "Duration S",
+            "type": "number"
+          },
+          "fidelity": {
+            "enum": [
+              "full",
+              "fast"
+            ],
+            "title": "Fidelity",
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "accel",
+              "brake"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "model_version": {
+            "pattern": "^sim-L[0-9]+-[0-9]+\\.[0-9]+\\.[0-9]+\\+cal\\.[0-9a-f]{8}$",
+            "title": "Model Version",
+            "type": "string"
+          },
+          "samples": {
+            "$ref": "#/$defs/TimeSeries"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "spec_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Spec Hash",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/$defs/CarSummary"
+          },
+          "test_type": {
+            "const": "straight",
+            "title": "Test Type",
+            "type": "string"
+          },
+          "track_slug": {
+            "title": "Track Slug",
+            "type": "null"
+          },
+          "v_end_mps": {
+            "title": "V End Mps",
+            "type": "number"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/Warning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "fidelity",
+          "model_version",
+          "spec_hash",
+          "summary",
+          "warnings",
+          "test_type",
+          "track_slug",
+          "mode",
+          "duration_s",
+          "distance_m",
+          "v_end_mps",
+          "samples"
+        ],
+        "title": "StraightResult",
+        "type": "object"
+      },
+      "TimeSeries": {
+        "additionalProperties": false,
+        "properties": {
+          "ax_g": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Ax G",
+            "type": "array"
+          },
+          "ay_g": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Ay G",
+            "type": "array"
+          },
+          "brake": {
+            "items": {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Brake",
+            "type": "array"
+          },
+          "brake_temp_C": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Brake Temp C",
+            "type": "array"
+          },
+          "drive_state": {
+            "items": {
+              "maximum": 3,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minItems": 2,
+            "title": "Drive State",
+            "type": "array"
+          },
+          "engine_temp_C": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Engine Temp C",
+            "type": "array"
+          },
+          "ers_soc": {
+            "items": {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Ers Soc",
+            "type": "array"
+          },
+          "fz_front_N": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Fz Front N",
+            "type": "array"
+          },
+          "fz_rear_N": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Fz Rear N",
+            "type": "array"
+          },
+          "gear": {
+            "items": {
+              "minimum": 0,
+              "type": "integer"
+            },
+            "minItems": 2,
+            "title": "Gear",
+            "type": "array"
+          },
+          "rpm": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Rpm",
+            "type": "array"
+          },
+          "s_m": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "S M",
+            "type": "array"
+          },
+          "t_s": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "T S",
+            "type": "array"
+          },
+          "throttle": {
+            "items": {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Throttle",
+            "type": "array"
+          },
+          "tire_temp_front_C": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Tire Temp Front C",
+            "type": "array"
+          },
+          "tire_temp_rear_C": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Tire Temp Rear C",
+            "type": "array"
+          },
+          "v_mps": {
+            "items": {
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "V Mps",
+            "type": "array"
+          },
+          "x_m": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "X M",
+            "type": "array"
+          },
+          "y_m": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 2,
+            "title": "Y M",
+            "type": "array"
+          }
+        },
+        "required": [
+          "s_m",
+          "t_s",
+          "x_m",
+          "y_m",
+          "v_mps",
+          "gear",
+          "rpm",
+          "throttle",
+          "brake",
+          "ax_g",
+          "ay_g",
+          "fz_front_N",
+          "fz_rear_N",
+          "tire_temp_front_C",
+          "tire_temp_rear_C",
+          "engine_temp_C",
+          "brake_temp_C",
+          "ers_soc",
+          "drive_state"
+        ],
+        "title": "TimeSeries",
+        "type": "object"
+      },
+      "Warning": {
+        "additionalProperties": false,
+        "properties": {
+          "at_s_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At S M"
+          },
+          "code": {
+            "enum": [
+              "engine_overtemp",
+              "tire_overtemp",
+              "tire_cold",
+              "brake_fade",
+              "power_derate",
+              "ers_depleted",
+              "traction_limited",
+              "reliability_low"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warn",
+              "critical"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "at_s_m",
+          "severity"
+        ],
+        "title": "Warning",
+        "type": "object"
+      },
+      "WindResult": {
+        "additionalProperties": false,
+        "properties": {
+          "balance_front_frac": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 1,
+            "title": "Balance Front Frac",
+            "type": "array"
+          },
+          "downforce_N": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 1,
+            "title": "Downforce N",
+            "type": "array"
+          },
+          "drag_N": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 1,
+            "title": "Drag N",
+            "type": "array"
+          },
+          "fidelity": {
+            "enum": [
+              "full",
+              "fast"
+            ],
+            "title": "Fidelity",
+            "type": "string"
+          },
+          "lift_drag_ratio": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 1,
+            "title": "Lift Drag Ratio",
+            "type": "array"
+          },
+          "model_version": {
+            "pattern": "^sim-L[0-9]+-[0-9]+\\.[0-9]+\\.[0-9]+\\+cal\\.[0-9a-f]{8}$",
+            "title": "Model Version",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "spec_hash": {
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Spec Hash",
+            "type": "string"
+          },
+          "speed_mps": {
+            "items": {
+              "type": "number"
+            },
+            "minItems": 1,
+            "title": "Speed Mps",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/$defs/CarSummary"
+          },
+          "test_type": {
+            "const": "wind",
+            "title": "Test Type",
+            "type": "string"
+          },
+          "track_slug": {
+            "title": "Track Slug",
+            "type": "null"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/$defs/Warning"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "schema_version",
+          "fidelity",
+          "model_version",
+          "spec_hash",
+          "summary",
+          "warnings",
+          "test_type",
+          "track_slug",
+          "speed_mps",
+          "downforce_N",
+          "drag_N",
+          "balance_front_frac",
+          "lift_drag_ratio"
+        ],
+        "title": "WindResult",
+        "type": "object"
+      }
+    },
+    "discriminator": {
+      "mapping": {
+        "corner": "#/$defs/CornerResult",
+        "lap": "#/$defs/LapResult",
+        "straight": "#/$defs/StraightResult",
+        "wind": "#/$defs/WindResult"
+      },
+      "propertyName": "test_type"
+    },
+    "oneOf": [
+      {
+        "$ref": "#/$defs/LapResult"
+      },
+      {
+        "$ref": "#/$defs/StraightResult"
+      },
+      {
+        "$ref": "#/$defs/CornerResult"
+      },
+      {
+        "$ref": "#/$defs/WindResult"
+      }
+    ]
+  },
+  "Track": {
+    "$defs": {
+      "Sector": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "start_s_m": {
+            "title": "Start S M",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "start_s_m"
+        ],
+        "title": "Sector",
+        "type": "object"
+      }
+    },
+    "additionalProperties": false,
+    "properties": {
+      "bank_rad": {
+        "items": {
+          "maximum": 0.5,
+          "minimum": -0.5,
+          "type": "number"
+        },
+        "title": "Bank Rad",
+        "type": "array"
+      },
+      "closed": {
+        "title": "Closed",
+        "type": "boolean"
+      },
+      "curvature_1pm": {
+        "items": {
+          "maximum": 0.2,
+          "minimum": -0.2,
+          "type": "number"
+        },
+        "title": "Curvature 1Pm",
+        "type": "array"
+      },
+      "downforce_class": {
+        "enum": [
+          "low",
+          "mid",
+          "high"
+        ],
+        "title": "Downforce Class",
+        "type": "string"
+      },
+      "ds_m": {
+        "maximum": 5.0,
+        "minimum": 0.5,
+        "title": "Ds M",
+        "type": "number"
+      },
+      "friction_scale": {
+        "items": {
+          "maximum": 1.5,
+          "minimum": 0.5,
+          "type": "number"
+        },
+        "title": "Friction Scale",
+        "type": "array"
+      },
+      "grade": {
+        "items": {
+          "maximum": 0.3,
+          "minimum": -0.3,
+          "type": "number"
+        },
+        "title": "Grade",
+        "type": "array"
+      },
+      "name": {
+        "maxLength": 60,
+        "minLength": 1,
+        "title": "Name",
+        "type": "string"
+      },
+      "schema_version": {
+        "const": 1,
+        "title": "Schema Version",
+        "type": "integer"
+      },
+      "sectors": {
+        "items": {
+          "$ref": "#/$defs/Sector"
+        },
+        "maxItems": 5,
+        "minItems": 2,
+        "title": "Sectors",
+        "type": "array"
+      },
+      "slug": {
+        "pattern": "^[a-z0-9-]{1,40}$",
+        "title": "Slug",
+        "type": "string"
+      },
+      "source": {
+        "title": "Source",
+        "type": "string"
+      },
+      "x_m": {
+        "items": {
+          "type": "number"
+        },
+        "title": "X M",
+        "type": "array"
+      },
+      "y_m": {
+        "items": {
+          "type": "number"
+        },
+        "title": "Y M",
+        "type": "array"
+      }
+    },
+    "required": [
+      "schema_version",
+      "slug",
+      "name",
+      "source",
+      "downforce_class",
+      "closed",
+      "ds_m",
+      "x_m",
+      "y_m",
+      "curvature_1pm",
+      "grade",
+      "bank_rad",
+      "friction_scale",
+      "sectors"
+    ],
+    "title": "Track",
+    "type": "object"
+  }
+}

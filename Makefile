@@ -5,7 +5,7 @@ else
 PY := .venv/bin/python
 endif
 
-.PHONY: dev dev-be dev-fe test test-be test-fe
+.PHONY: dev dev-be dev-fe test test-be test-fe gen-types
 
 dev:
 	$(MAKE) -j2 dev-be dev-fe
@@ -25,3 +25,7 @@ test-be:
 
 test-fe:
 	cd frontend && npm test
+
+# Writes frontend/src/api/types.ts from the backend OpenAPI document.
+gen-types:
+	cd backend && $(PY) -m app.gen_types
