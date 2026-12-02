@@ -84,8 +84,8 @@ def test_unknown_field_is_a_validation_error(tmp_path):
 @pytest.mark.parametrize(
     "body",
     [
-        json.dumps(with_values(example_car(), {"weight.fuel_mass_kg": math.nan})),
-        json.dumps(with_values(example_car(), {"weight.fuel_mass_kg": math.inf})),
+        json.dumps(with_values(example_car(), {"weight.ballast_mass_kg": math.nan})),
+        json.dumps(with_values(example_car(), {"weight.ballast_mass_kg": math.inf})),
         '{"schema_version": 1,',
     ],
     ids=["nan", "infinity", "malformed"],

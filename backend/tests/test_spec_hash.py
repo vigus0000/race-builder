@@ -19,7 +19,7 @@ from contract_helpers import (
 
 # SHA-256 of the canonical JSON of shared/fixtures/cars/example.json, computed
 # with the standard library only.
-EXAMPLE_HASH = "ce0748c12c9095e6fb697c4bc48aa0ced9bdd9004fa77704d092dd6d0996f441"
+EXAMPLE_HASH = "5e5de06dd12ddfb36a71e6804bd35fcd2f02c20c3ea3302e6e5cbb6a9e4c1a06"
 
 
 def spec_hash(spec) -> str:
@@ -72,6 +72,9 @@ def smallest_changes() -> list[tuple[str, object]]:
             changes.append((path, enum_changes[path]))
         elif isinstance(value, str):
             changes.append((path, value[:-1] + ("0" if value[-1] != "0" else "1")))
+        elif path == "power_unit.cylinders":
+            # The example car is at the minimum.
+            changes.append((path, value + 1))
         elif isinstance(value, int):
             changes.append((path, value - 1))
         else:
@@ -113,7 +116,7 @@ def test_integer_and_float_spelling_do_not_matter():
             "power_unit.max_rpm": 15000,
             "power_unit.boost_ratio": 3,
             "power_unit.gear_ratios.0": 12,
-            "weight.fuel_mass_kg": 100,
+            "weight.ballast_mass_kg": 0,
         },
     )
 

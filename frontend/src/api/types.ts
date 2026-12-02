@@ -210,8 +210,7 @@ export interface TimeSeries {
 
 export interface Tires {
   compound: "soft" | "medium" | "hard";
-  front_width_m: number;
-  rear_width_m: number;
+  width_m: number;
   rolling_radius_m: number;
 }
 
@@ -239,7 +238,6 @@ export interface Warning {
 }
 
 export interface Weight {
-  fuel_mass_kg: number;
   ballast_mass_kg: number;
   ballast_x_frac: number;
   ballast_height_m: number;

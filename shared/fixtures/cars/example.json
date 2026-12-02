@@ -33,8 +33,7 @@
   },
   "tires": {
     "compound": "medium",
-    "front_width_m": 0.305,
-    "rear_width_m": 0.405,
+    "width_m": 0.355,
     "rolling_radius_m": 0.33
   },
   "brakes": {
@@ -47,7 +46,6 @@
     "inlet_area_m2": 0.05
   },
   "weight": {
-    "fuel_mass_kg": 100.0,
     "ballast_mass_kg": 0.0,
     "ballast_x_frac": 0.5,
     "ballast_height_m": 0.2

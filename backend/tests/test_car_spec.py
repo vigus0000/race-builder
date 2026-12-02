@@ -45,7 +45,7 @@ def leaf_and_object_paths(data: dict, prefix: str = "") -> list[str]:
 ALL_PATHS = leaf_and_object_paths(example_car())
 
 INT_RANGES = [
-    ("power_unit.cylinders", 2, 16),
+    ("power_unit.cylinders", 6, 10),
     ("aero.front_wing.elements", 1, 5),
     ("aero.rear_wing.elements", 1, 5),
     ("livery.number", 0, 99),
@@ -93,14 +93,12 @@ FLOAT_RANGES = [
     ("chassis.damper_rate_rear_Nspm", 1e3, 5e4, {}, {}),
     ("chassis.arb_front_Nm_per_rad", 0.0, 2e5, {}, {}),
     ("chassis.arb_rear_Nm_per_rad", 0.0, 2e5, {}, {}),
-    ("tires.front_width_m", 0.20, 0.50, {}, {}),
-    ("tires.rear_width_m", 0.20, 0.55, {}, {}),
+    ("tires.width_m", 0.20, 0.55, {}, {}),
     ("tires.rolling_radius_m", 0.25, 0.45, {}, {}),
     ("brakes.disc_diameter_m", 0.20, 0.45, {}, {}),
     ("brakes.bias_front", 0.3, 0.8, {}, {}),
     ("cooling.radiator_area_m2", 0.05, 1.5, {}, {}),
     ("cooling.inlet_area_m2", 0.005, 0.15, {}, {}),
-    ("weight.fuel_mass_kg", 0.0, 250.0, {}, {}),
     ("weight.ballast_mass_kg", 0.0, 200.0, {}, {}),
     ("weight.ballast_x_frac", 0.0, 1.0, {}, {}),
     ("weight.ballast_height_m", 0.05, 1.0, {}, {}),
@@ -131,13 +129,13 @@ def test_fixture_cars_are_valid_and_dump_unchanged(name):
 def test_integers_given_for_float_fields_are_dumped_as_floats():
     data = with_values(
         example_car(),
-        {"power_unit.max_rpm": 15000, "weight.fuel_mass_kg": 100},
+        {"power_unit.max_rpm": 15000, "weight.ballast_mass_kg": 100},
     )
 
     text = validate_car(data).model_dump_json()
 
     assert '"max_rpm":15000.0' in text
-    assert '"fuel_mass_kg":100.0' in text
+    assert '"ballast_mass_kg":100.0' in text
 
 
 @pytest.mark.parametrize("path", ["", *OBJECT_PATHS])
@@ -147,6 +145,24 @@ def test_unknown_field_is_rejected(path):
     target["unknown_field"] = 1
 
     assert_car_rejected(data)
+
+
+@pytest.mark.parametrize(
+    "path", ["tires.front_width_m", "tires.rear_width_m", "weight.fuel_mass_kg"]
+)
+def test_field_removed_in_v0_2_is_rejected_as_unknown(path):
+    from pydantic import ValidationError
+
+    section, name = path.split(".")
+    data = example_car()
+    data[section][name] = 0.3
+
+    with pytest.raises(ValidationError) as caught:
+        validate_car(data)
+
+    assert [(error["type"], error["loc"]) for error in caught.value.errors()] == [
+        ("extra_forbidden", (section, name))
+    ]
 
 
 @pytest.mark.parametrize("path", ALL_PATHS)

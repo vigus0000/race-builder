@@ -2,9 +2,29 @@
 
 本專案依開發階段（S0、S1…）記錄變更，新的在上面。目前沒有發布版號。
 
-## S1 契約與資料庫層（2026-12-03，尚未提交）
+## 契約 v0.2.0（2026-12-03，尚未提交）
 
-依 `docs/contract.md` v0.1.0（`schema_version = 1`）。本階段不含任何物理計算。
+提案見 `docs/decisions/0001-s2-prerequisites.md`。後端 870 個、前端 3 個測試通過。
+
+### 變更
+
+- `power_unit.cylinders` 範圍改為 6 到 10。
+- `tires.front_width_m`、`tires.rear_width_m` 合併為 `tires.width_m`。
+- 快取鍵改用排除 `livery` 的 `sim_hash`（S3 實作）。
+- 決定零件校準資料的來源方式：公開資料為主，其餘標明估計。
+- 新增常數 `RACE_DISTANCE_M`（300 km），起跑燃油量由模擬器自動計算（S2 實作）。
+
+### 移除
+
+- `weight.fuel_mass_kg`。
+
+### 升級注意
+
+- 舊格式的 CarSpec 不再通過驗證，`schema_version` 仍是 1，沒有遷移函式。開發資料庫若存過車需刪除重建。
+
+## S1 契約與資料庫層（2026-12-03）
+
+提交 `4b76605`。依 `docs/contract.md` v0.1.0（`schema_version = 1`）。本階段不含任何物理計算。
 
 ### 新增
 

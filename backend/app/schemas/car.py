@@ -32,7 +32,7 @@ GearRatio = Annotated[float, Field(ge=1.0, le=30.0)]
 
 
 class PowerUnit(ContractModel):
-    cylinders: int = Field(ge=2, le=16)
+    cylinders: int = Field(ge=6, le=10)
     displacement_m3: float = Field(ge=0.0005, le=0.012)
     aspiration: Literal["na", "turbo"]
     boost_ratio: float = Field(ge=1.0, le=4.0)
@@ -118,8 +118,8 @@ class Chassis(ContractModel):
 
 class Tires(ContractModel):
     compound: Literal["soft", "medium", "hard"]
-    front_width_m: float = Field(ge=0.20, le=0.50)
-    rear_width_m: float = Field(ge=0.20, le=0.55)
+    # One width for both axles.
+    width_m: float = Field(ge=0.20, le=0.55)
     rolling_radius_m: float = Field(ge=0.25, le=0.45)
 
 
@@ -135,7 +135,7 @@ class Cooling(ContractModel):
 
 
 class Weight(ContractModel):
-    fuel_mass_kg: float = Field(ge=0.0, le=250.0)
+    # Fuel is not a player input; the simulator computes it.
     ballast_mass_kg: float = Field(ge=0.0, le=200.0)
     ballast_x_frac: float = Field(ge=0.0, le=1.0)
     ballast_height_m: float = Field(ge=0.05, le=1.0)

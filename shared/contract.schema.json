@@ -247,8 +247,8 @@
             "type": "number"
           },
           "cylinders": {
-            "maximum": 16,
-            "minimum": 2,
+            "maximum": 10,
+            "minimum": 6,
             "title": "Cylinders",
             "type": "integer"
           },
@@ -313,29 +313,22 @@
             "title": "Compound",
             "type": "string"
           },
-          "front_width_m": {
-            "maximum": 0.5,
-            "minimum": 0.2,
-            "title": "Front Width M",
-            "type": "number"
-          },
-          "rear_width_m": {
-            "maximum": 0.55,
-            "minimum": 0.2,
-            "title": "Rear Width M",
-            "type": "number"
-          },
           "rolling_radius_m": {
             "maximum": 0.45,
             "minimum": 0.25,
             "title": "Rolling Radius M",
             "type": "number"
+          },
+          "width_m": {
+            "maximum": 0.55,
+            "minimum": 0.2,
+            "title": "Width M",
+            "type": "number"
           }
         },
         "required": [
           "compound",
-          "front_width_m",
-          "rear_width_m",
+          "width_m",
           "rolling_radius_m"
         ],
         "title": "Tires",
@@ -361,16 +354,9 @@
             "minimum": 0.0,
             "title": "Ballast X Frac",
             "type": "number"
-          },
-          "fuel_mass_kg": {
-            "maximum": 250.0,
-            "minimum": 0.0,
-            "title": "Fuel Mass Kg",
-            "type": "number"
           }
         },
         "required": [
-          "fuel_mass_kg",
           "ballast_mass_kg",
           "ballast_x_frac",
           "ballast_height_m"
