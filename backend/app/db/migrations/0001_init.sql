@@ -1,0 +1,1 @@
+-- Initial schema version. No tables are needed yet.
