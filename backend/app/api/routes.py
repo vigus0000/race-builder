@@ -1,13 +1,25 @@
-"""Player, part, car and car version endpoints."""
+"""Player, part, design, car and car version endpoints."""
 
 from dataclasses import asdict
 
 from fastapi import APIRouter
 
 from app.api.deps import Connection, CurrentPlayer, OwnedCar
+from app.api.errors import ApiError, unbuildable
+from app.db.parts_seed import BUDGET_LIMIT
 from app.db.repositories import car_versions, cars, parts_catalog, players
-from app.schemas.api import Car, CarCreate, CarVersion, Part, Player, PlayerCreate
+from app.schemas.api import (
+    Car,
+    CarCreate,
+    CarVersion,
+    DesignSetup,
+    Part,
+    Player,
+    PlayerCreate,
+)
 from app.schemas.car import CarSpec
+from app.services import budget
+from app.services.estimate import example_car
 
 router = APIRouter(prefix="/api")
 
@@ -32,6 +44,11 @@ def list_parts(conn: Connection) -> list[Part]:
     return [Part(**asdict(row)) for row in parts_catalog.list_all(conn)]
 
 
+@router.get("/design")
+def design_setup() -> DesignSetup:
+    return DesignSetup(budget_limit=BUDGET_LIMIT, default_car=example_car())
+
+
 @router.post("/cars", status_code=201)
 def create_car(body: CarCreate, player: CurrentPlayer, conn: Connection) -> Car:
     row = cars.create(conn, player.id, body.name)
@@ -45,6 +62,9 @@ def list_cars(player: CurrentPlayer, conn: Connection) -> list[Car]:
 
 @router.post("/cars/{car_id}/versions", status_code=201)
 def create_car_version(spec: CarSpec, car: OwnedCar, conn: Connection) -> CarVersion:
+    problems = budget.check(conn, spec)
+    if problems:
+        raise unbuildable("這個設計不能存檔", problems)
     return _version(car_versions.create(conn, car.id, spec))
 
 

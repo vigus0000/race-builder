@@ -32,12 +32,12 @@ def test_create_player(tmp_path):
     assert body["name"] == "alice"
 
 
-def test_parts_catalog_starts_empty(tmp_path):
+def test_parts_catalog_is_seeded_at_startup(tmp_path):
     with api_client(tmp_path / "test.db") as client:
         response = client.get("/api/parts")
 
     assert response.status_code == 200
-    assert response.json() == []
+    assert response.json() != []
 
 
 def test_parts_catalog_lists_rows(tmp_path):
@@ -46,6 +46,7 @@ def test_parts_catalog_lists_rows(tmp_path):
         from app.db.repositories import parts_catalog
 
         with file_db(db_path) as conn:
+            conn.execute("DELETE FROM parts_catalog")
             parts_catalog.create(conn, "tires.compound=soft", cost=5.0)
 
         response = client.get("/api/parts")

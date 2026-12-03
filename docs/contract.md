@@ -1,7 +1,7 @@
 # contract.md：CarSpec、Track、SimResult 契約
 
-- 版本：v0.5.0，對應 `schema_version = 1`
-- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動與 v0.3.0 的模擬輸出欄位（`docs/decisions/0002-s2-sim-outputs.md`）已同步到程式。v0.5.0 的模擬 API 見 `docs/decisions/0006-s3-api.md` 與 `0007-s3-review.md`
+- 版本：v0.6.0，對應 `schema_version = 1`
+- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動與 v0.3.0 的模擬輸出欄位（`docs/decisions/0002-s2-sim-outputs.md`）已同步到程式。v0.5.0 的模擬 API 見 `docs/decisions/0006-s3-api.md` 與 `0007-s3-review.md`。v0.6.0 的零件目錄、預算、匯出匯入見 `0008-s4-designer.md`
 - 範圍：後端 Pydantic v2 模型、JSON 形狀、驗證規則、雜湊規則、版本與遷移、API 信封
 
 這份文件是 S1 的唯一依據。程式與文件不一致時，以這份文件為準，先改文件再改程式。
@@ -306,6 +306,8 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `corner` | `radius_m` | 10 到 1000 | 100 | 定半徑迴旋的半徑 |
 | `lap` | 無 | | | `params` 必須為 null |
 
+超出預算或零件目錄的車不能模擬（9.3）。
+
 引用版本（`car_version_id`）需要 `X-Player-Id`：缺少或無效回 `bad_request`，版本不存在回 `not_found`，別人的車回 `forbidden`。賽道不存在回 `not_found`。
 
 ### 5.2 SimResult 共同欄位
@@ -541,7 +543,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | 只增不減 | 新版本只能新增欄位且必須有預設值，或放寬範圍；不得刪除或改名欄位 |
 | 遷移函式 | 每個版本差距對應一個純函式 `migrate_vN_to_vM(dict) -> dict`，放在 `schemas/migrations.py` |
 | 存檔不改寫 | `car_versions` 為 append-only，舊版資料原樣保留，載入時才遷移 |
-| 版本號 | 文件版本用語意版本（本文 v0.5.0）。`schema_version` 只在欄位結構變動時加 1 |
+| 版本號 | 文件版本用語意版本（本文 v0.6.0）。`schema_version` 只在欄位結構變動時加 1 |
 | 變更流程 | 先在 `docs/decisions/` 寫提案，更新本文件，再改程式與 fixtures，最後跑全部契約測試 |
 
 一次性例外：v0.3.0 在 `CarSummary` 與 `LapResult` 新增沒有預設值的輸出欄位。當時還沒有儲存任何模擬結果，因此不需要遷移（使用者已於 2026-12-03 確認）。
@@ -584,13 +586,37 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `bad_request` | 400 | 缺少 `X-Player-Id` 標頭等 |
 | `internal_error` | 500 | 未預期的錯誤，不洩漏內部細節 |
 
-### 9.3 預算與零件目錄（草案）
+### 9.3 預算與零件目錄
 
-`parts_catalog` 的每一列對應一個 CarSpec 欄位，`key` 為該欄位的 JSON 路徑，例如 `aero.front_wing.angle_deg`。
+`parts_catalog` 的列分三種，`key` 以 CarSpec 欄位的 JSON 路徑開頭。
 
-- `min_value`、`max_value` 是「玩家可調範圍」，必須落在第 3 節的驗證範圍之內，不得超出。
-- 離散欄位（`aspiration`、`compound` 等）每個選項各一列，`key` 為 `路徑=值`，例如 `tires.compound=soft`。
-- 花費規則的初始草案：離散選項的花費為該列 `cost`；連續欄位的花費由 0（在 `min_value`）線性增加到 `cost`（在 `max_value`）。這個規則在 S4 實作預算系統時，依手感調整。
+| 種類 | `key` | `min_value`、`max_value` | 花費 |
+| --- | --- | --- | --- |
+| 範圍 | 欄位路徑，例如 `aero.front_wing.angle_deg` | 有 | 在 `min_value` 為 0，線性增加到 `max_value` 的 `cost` |
+| 選項 | `路徑=值`，每個選項一列，例如 `tires.compound=soft` | 無 | 選中那一列的 `cost` |
+| 自由 | 欄位路徑（只用於兩個顏色欄位） | 無 | 固定 `cost` |
+
+- 範圍列的 `min_value`、`max_value` 是「玩家可調範圍」，不得超出第 3 節的驗證範圍；目前一律等於驗證範圍。
+- 除 `schema_version`、`unlocks`、`power_unit.gear_ratios` 外，每個欄位都有列。沒有列的欄位不花費、不能在設計器調整。
+- 目錄與預算上限是遊戲設定，不屬於 `calibration`。放在版控中，每次啟動時整張表覆寫。
+
+花費：
+
+1. 依路徑加總各欄位花費。
+2. 範圍列的值超出 `min_value` 到 `max_value`，或選項沒有對應的列，該欄位為「無效」，不計花費。
+3. `總花費 − 上限 > 1e-6` 為超出預算；剛好等於上限不算超出。
+
+前後端各自計算，共用 `shared/fixtures/budget.json` 的案例。
+
+**存檔與測試驗證**：下列請求在 CarSpec 驗證通過後檢查目錄與預算，不通過回 `validation_error`，不寫入、不模擬。有無效欄位時 `details` 每個欄位一筆；超出預算時另有一筆 `budget`。
+
+| 請求 | 檢查的車 | `details[].path` |
+| --- | --- | --- |
+| `POST /api/cars/{id}/versions` | 本文 | 欄位路徑或 `budget` |
+| `POST /api/simulate` | `car`（直接給的規格或引用的版本） | 前面加 `car.` |
+| `POST /api/estimate` | `car`，以及直接給完整規格的 `base` | 前面加 `car.` 或 `base.` |
+
+引用版本的 `base` 只是比較對象，不檢查。超出預算的車不能測試，命中快取也一樣。
 
 ### 9.4 讀取端點
 
@@ -599,6 +625,23 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `GET /api/tracks` | `TrackSummary[]`：`slug`、`name`、`source`、`downforce_class`、`closed`、`length_m`。不含 `__none__` |
 | `GET /api/tracks/{slug}` | `Track`。不存在或 `__none__` 回 `not_found` |
 | `GET /api/runs/{id}` | `RunRecord`：`run_id`、`result`。不檢查玩家；`result` 不含完整車輛規格 |
+| `GET /api/parts` | `Part[]`：`key`、`min_value`、`max_value`、`cost`（9.3），依 `key` 排序 |
+| `GET /api/design` | `DesignSetup`：`budget_limit`（預算上限）、`default_car`（範例車，設計器的起點） |
+
+### 9.5 車輛設定檔
+
+沒有登入機制。玩家以 JSON 檔保存與搬移車輛設定。匯出匯入在前端完成，沒有端點。
+
+| 欄位 | 型別 | 說明 |
+| --- | --- | --- |
+| `format` | string | 固定 `racebuilder.car` |
+| `format_version` | int | 固定 1 |
+| `name` | string | 車名 |
+| `car` | CarSpec | 匯出當下畫面上的設計，包含尚未存檔的改動 |
+
+- 匯出不需要玩家，超出預算也可以匯出。
+- 匯入把 `car` 載入設計器，不寫入資料庫，不檢查預算。它不屬於任何已存的車，基準車回到範例車。
+- 匯入只檢查檔案結構：`format`、`format_version`，以及 `car` 的欄位與型別和 CarSpec 一致。數值範圍、跨欄位規則與預算在測試或存檔時由伺服器檢查。
 
 ## 10. 與 Agent 開發計劃書草案的差異
 
@@ -623,7 +666,7 @@ Agent 開發計劃書第 4 節的 TypeScript 草案是早期版本，與本文�
 | OQ-1 | 只改顏色是否要讓物理快取失效？ | **已決定：** 否，快取鍵用 `sim_hash`（7.3） | S3 |
 | OQ-2 | 零件質量如何來？ | **已決定：** `calibration` 提供各零件的質量、材料密度與位置，模擬器加總。以公開資料為主；查不到的用估計值，`source` 寫明「估計」與推算方式，逐筆同意 | S2 |
 | OQ-3 | 第 3 節各範圍是否過寬或過窄？ | **已決定：** 缸數 6 到 10、前後胎寬一致，其餘維持 | S1、S2 |
-| OQ-4 | 預算花費規則 | 依 9.3 的草案實作，S4 試玩後調整 | S4 |
+| OQ-4 | 預算花費規則 | **已實作：** 9.3。花費數值是遊戲設定，試玩後調整 | S4 |
 | OQ-5 | 是否提供 `POST /api/estimate/sweep`？ | **已決定：** S3 不做，記在 `docs/ideas.md` | S4 以後 |
 | OQ-6 | 賽道資料的來源 | **已完成：** 3 條自製，`source` 為 `original` | S3 |
 | OQ-7 | `fast` 與 `full` 圈速差的門檻（目前採 2%）是否合理？ | **已決定：** 2% 門檻只適用於沒有受損的車（S3 實測最大 0.62%）。受損車實測最大 2.64%，見 OQ-13 | S3 |

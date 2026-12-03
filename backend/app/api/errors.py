@@ -31,10 +31,22 @@ ERROR_RESPONSES = {status: {"model": ErrorBody} for status in _STATUS.values()}
 
 
 class ApiError(Exception):
-    def __init__(self, code: ErrorCode, message: str | None = None) -> None:
+    def __init__(
+        self,
+        code: ErrorCode,
+        message: str | None = None,
+        details: list[ErrorDetail] | None = None,
+    ) -> None:
         super().__init__(message or _MESSAGES[code])
         self.code = code
         self.message = message or _MESSAGES[code]
+        self.details = details
+
+
+def unbuildable(message: str, problems: list[tuple[str, str]]) -> ApiError:
+    """A car that the catalog or the budget refuses (contract section 9.3)."""
+    details = [ErrorDetail(path=path, reason=reason) for path, reason in problems]
+    return ApiError("validation_error", message, details)
 
 
 def _response(
@@ -69,7 +81,7 @@ def _detail(error: dict) -> ErrorDetail:
 
 
 async def _on_api_error(_: Request, error: ApiError) -> JSONResponse:
-    return _response(error.code, error.message)
+    return _response(error.code, error.message, error.details)
 
 
 async def _on_validation_error(

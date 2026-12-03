@@ -8,7 +8,7 @@ from fastapi import APIRouter, Header, Path
 from pydantic import TypeAdapter
 
 from app.api.deps import SQLITE_MAX_INT, Connection, current_player
-from app.api.errors import ApiError
+from app.api.errors import ApiError, unbuildable
 from app.db.repositories import car_versions, cars, runs, tracks
 from app.schemas.car import CarSpec
 from app.schemas.result import SimResult
@@ -22,8 +22,8 @@ from app.schemas.sim_api import (
     TrackSummary,
 )
 from app.schemas.track import Track
+from app.services import budget, simulation
 from app.services import estimate as estimates
-from app.services import simulation
 
 router = APIRouter(prefix="/api")
 
@@ -45,6 +45,17 @@ def _spec(
     return version.spec
 
 
+def _require_testable(conn: sqlite3.Connection, **cars_by_field: CarSpec) -> None:
+    """A car over budget cannot be tested; paths start with the field it came in."""
+    problems = [
+        (f"{field}.{path}", reason)
+        for field, car in cars_by_field.items()
+        for path, reason in budget.check(conn, car)
+    ]
+    if problems:
+        raise unbuildable("超出預算或零件目錄的車不能測試", problems)
+
+
 def _track(conn: sqlite3.Connection, slug: str) -> tracks.TrackRow:
     row = tracks.get(conn, slug)
     if row is None:
@@ -59,6 +70,7 @@ def simulate(
     started = perf_counter()
     car = _spec(body.car, conn, x_player_id)
     track = None if body.track_slug is None else _track(conn, body.track_slug)
+    _require_testable(conn, car=car)
     run = simulation.run(
         conn,
         simulation.load_calibration(conn),
@@ -82,7 +94,11 @@ def estimate(
     body: EstimateRequest, conn: Connection, x_player_id: PlayerHeader = None
 ) -> EstimateResult:
     base = None if body.base is None else _spec(body.base, conn, x_player_id)
-    return estimates.estimate(conn, body.car, base, _track(conn, body.track_slug))
+    track = _track(conn, body.track_slug)
+    # A referenced base is only something to compare with.
+    given = {"base": body.base} if isinstance(body.base, CarSpec) else {}
+    _require_testable(conn, car=body.car, **given)
+    return estimates.estimate(conn, body.car, base, track)
 
 
 @router.get("/tracks")

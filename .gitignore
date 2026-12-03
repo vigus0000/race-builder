@@ -5,6 +5,5 @@ __pycache__/
 .coverage
 dist/
 backend/data/
-CLAUDE.md
 .claude/
 .hypothesis/

@@ -1,0 +1,142 @@
+{
+  "description": "Cost cases shared by backend and frontend (docs/contract.md section 9.3). The parts here are test data, not the game's catalog.",
+  "cases": [
+    {
+      "name": "an empty catalog costs nothing",
+      "limit": 100.0,
+      "parts": [],
+      "car": { "tires": { "compound": "soft" } },
+      "expected": { "total": 0.0, "remaining": 100.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "the chosen option sets the cost",
+      "limit": 100.0,
+      "parts": [
+        { "key": "tires.compound=hard", "min_value": null, "max_value": null, "cost": 20.0 },
+        { "key": "tires.compound=soft", "min_value": null, "max_value": null, "cost": 70.0 }
+      ],
+      "car": { "tires": { "compound": "soft" } },
+      "expected": { "total": 70.0, "remaining": 30.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "an integer option is matched by its value",
+      "limit": 500.0,
+      "parts": [
+        { "key": "power_unit.cylinders=6", "min_value": null, "max_value": null, "cost": 100.0 },
+        { "key": "power_unit.cylinders=8", "min_value": null, "max_value": null, "cost": 140.0 }
+      ],
+      "car": { "power_unit": { "cylinders": 8 } },
+      "expected": { "total": 140.0, "remaining": 360.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "a range costs nothing at its minimum",
+      "limit": 100.0,
+      "parts": [
+        { "key": "tires.width_m", "min_value": 0.2, "max_value": 0.6, "cost": 80.0 }
+      ],
+      "car": { "tires": { "width_m": 0.2 } },
+      "expected": { "total": 0.0, "remaining": 100.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "a range costs all of it at its maximum",
+      "limit": 100.0,
+      "parts": [
+        { "key": "tires.width_m", "min_value": 0.2, "max_value": 0.6, "cost": 80.0 }
+      ],
+      "car": { "tires": { "width_m": 0.6 } },
+      "expected": { "total": 80.0, "remaining": 20.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "a range grows linearly, for a nested path",
+      "limit": 100.0,
+      "parts": [
+        { "key": "aero.front_wing.area_m2", "min_value": 0.5, "max_value": 1.5, "cost": 60.0 }
+      ],
+      "car": { "aero": { "front_wing": { "area_m2": 0.75 } } },
+      "expected": { "total": 15.0, "remaining": 85.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "a free field has a fixed cost",
+      "limit": 100.0,
+      "parts": [
+        { "key": "livery.primary_color", "min_value": null, "max_value": null, "cost": 5.0 }
+      ],
+      "car": { "livery": { "primary_color": "#abcdef" } },
+      "expected": { "total": 5.0, "remaining": 95.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "fields add up and fields without a row are free",
+      "limit": 200.0,
+      "parts": [
+        { "key": "brakes.material=carbon_carbon", "min_value": null, "max_value": null, "cost": 80.0 },
+        { "key": "power_unit.max_rpm", "min_value": 4000.0, "max_value": 22000.0, "cost": 180.0 }
+      ],
+      "car": {
+        "power_unit": { "max_rpm": 13000.0, "gear_ratios": [12.0, 9.0, 7.0] },
+        "brakes": { "material": "carbon_carbon", "bias_front": 0.58 }
+      },
+      "expected": { "total": 170.0, "remaining": 30.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "spending exactly the limit is allowed",
+      "limit": 100.0,
+      "parts": [
+        { "key": "tires.compound=soft", "min_value": null, "max_value": null, "cost": 100.0 }
+      ],
+      "car": { "tires": { "compound": "soft" } },
+      "expected": { "total": 100.0, "remaining": 0.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "binary rounding does not put a car over the limit",
+      "limit": 0.3,
+      "parts": [
+        { "key": "brakes.material=steel", "min_value": null, "max_value": null, "cost": 0.1 },
+        { "key": "tires.compound=hard", "min_value": null, "max_value": null, "cost": 0.2 }
+      ],
+      "car": { "brakes": { "material": "steel" }, "tires": { "compound": "hard" } },
+      "expected": { "total": 0.3, "remaining": 0.0, "over": false, "invalid": [] }
+    },
+    {
+      "name": "a little more than the limit is over",
+      "limit": 99.99,
+      "parts": [
+        { "key": "tires.compound=soft", "min_value": null, "max_value": null, "cost": 100.0 }
+      ],
+      "car": { "tires": { "compound": "soft" } },
+      "expected": { "total": 100.0, "remaining": -0.01, "over": true, "invalid": [] }
+    },
+    {
+      "name": "a value below its range is invalid and not priced",
+      "limit": 100.0,
+      "parts": [
+        { "key": "tires.width_m", "min_value": 0.3, "max_value": 0.5, "cost": 80.0 }
+      ],
+      "car": { "tires": { "width_m": 0.2 } },
+      "expected": { "total": 0.0, "remaining": 100.0, "over": false, "invalid": ["tires.width_m"] }
+    },
+    {
+      "name": "a value above its range is invalid and not priced",
+      "limit": 100.0,
+      "parts": [
+        { "key": "tires.width_m", "min_value": 0.3, "max_value": 0.5, "cost": 80.0 }
+      ],
+      "car": { "tires": { "width_m": 0.55 } },
+      "expected": { "total": 0.0, "remaining": 100.0, "over": false, "invalid": ["tires.width_m"] }
+    },
+    {
+      "name": "an option that has no row is invalid, in path order",
+      "limit": 100.0,
+      "parts": [
+        { "key": "tires.compound=hard", "min_value": null, "max_value": null, "cost": 20.0 },
+        { "key": "brakes.material=steel", "min_value": null, "max_value": null, "cost": 20.0 }
+      ],
+      "car": { "tires": { "compound": "soft" }, "brakes": { "material": "carbon_carbon" } },
+      "expected": {
+        "total": 0.0,
+        "remaining": 100.0,
+        "over": false,
+        "invalid": ["brakes.material", "tires.compound"]
+      }
+    }
+  ]
+}

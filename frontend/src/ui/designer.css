@@ -1,0 +1,143 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, "Microsoft JhengHei", sans-serif;
+  --line: color-mix(in srgb, CanvasText 20%, transparent);
+  --better: light-dark(#137333, #6fd08c);
+  --worse: light-dark(#b3261e, #ff8a80);
+}
+
+body {
+  margin: 0 auto;
+  max-width: 80rem;
+  padding: 1rem;
+}
+
+.designer {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr) 24rem;
+  align-items: start;
+}
+
+.panels {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  align-items: start;
+}
+
+aside {
+  display: grid;
+  gap: 1rem;
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.panel {
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+}
+
+.panel h2 {
+  font-size: 1.05rem;
+  margin: 0 0 0.5rem;
+}
+
+.panel p {
+  margin: 0.4rem 0;
+}
+
+.field,
+aside label {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 0.6rem;
+}
+
+.range {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) 7rem;
+}
+
+.remaining strong {
+  font-size: 1.6rem;
+}
+
+.invalid,
+.failure,
+[data-over="true"] .remaining {
+  color: var(--worse);
+}
+
+[data-invalid="true"] {
+  outline: 1px solid var(--worse);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  border-bottom: 1px solid var(--line);
+  padding: 0.2rem 0.3rem;
+  text-align: right;
+}
+
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+
+[data-tone="better"] .delta {
+  color: var(--better);
+}
+
+[data-tone="worse"] .delta {
+  color: var(--worse);
+}
+
+.stale {
+  opacity: 0.55;
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.cars {
+  list-style: none;
+  padding: 0;
+}
+
+.cars li {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+}
+
+.cars li span {
+  flex: 1;
+}
+
+.cars li[aria-current="true"] span {
+  font-weight: bold;
+}
+
+@media (max-width: 60rem) {
+  .designer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  aside {
+    position: static;
+    max-height: none;
+  }
+}

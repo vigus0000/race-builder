@@ -48,3 +48,8 @@ class Part(ContractModel):
     min_value: float | None
     max_value: float | None
     cost: float
+
+
+class DesignSetup(ContractModel):
+    budget_limit: float
+    default_car: CarSpec

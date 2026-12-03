@@ -102,6 +102,11 @@ export interface CornerResult {
   samples: TimeSeries;
 }
 
+export interface DesignSetup {
+  budget_limit: number;
+  default_car: CarSpec;
+}
+
 export interface ErrorBody {
   error: ErrorInfo;
 }

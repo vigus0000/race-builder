@@ -7,6 +7,7 @@ from pathlib import Path
 
 from app.db.calibration_seed import seed_calibration
 from app.db.connection import connect
+from app.db.parts_seed import seed_parts
 from app.db.repositories import tracks
 from app.schemas.track import Track
 
@@ -21,12 +22,13 @@ def load_track(slug: str) -> Track:
 
 
 def seed(db_path: Path) -> None:
-    """Write the calibration values and the seed tracks in one transaction."""
+    """Write the calibration values, parts and seed tracks in one transaction."""
     seeds = [load_track(slug) for slug in SEED_TRACKS]
     with closing(connect(db_path)) as conn:
         conn.execute("BEGIN")
         try:
             seed_calibration(conn)
+            seed_parts(conn)
             for track in seeds:
                 tracks.upsert(conn, track)
         except BaseException:
