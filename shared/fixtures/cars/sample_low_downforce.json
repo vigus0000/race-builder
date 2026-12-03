@@ -42,8 +42,8 @@
     "bias_front": 0.6
   },
   "cooling": {
-    "radiator_area_m2": 0.6,
-    "inlet_area_m2": 0.07
+    "radiator_area_m2": 0.8,
+    "inlet_area_m2": 0.09
   },
   "weight": {
     "ballast_mass_kg": 20.0,

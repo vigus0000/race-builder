@@ -42,6 +42,7 @@ class Warning(ContractModel):
         "reliability_low",
         "vehicle_damage",
         "retired",
+        "not_converged",
     ]
     at_s_m: float | None
     severity: Literal["info", "warn", "critical"]

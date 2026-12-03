@@ -56,13 +56,13 @@ def _warm(vehicle: Vehicle, temps: _Heat, state, v: float, dt: float) -> _Heat:
     return _Heat(
         step(
             temps.tyre_front,
-            vehicle.tyre_heat_W(state.tyre_force_front_N, v),
+            vehicle.tyre_heat_W(state.tyre_force_front_N, state.fz_front_N, v),
             tyre,
             vehicle.tyre_capacity_JpK,
         ),
         step(
             temps.tyre_rear,
-            vehicle.tyre_heat_W(state.tyre_force_rear_N, v),
+            vehicle.tyre_heat_W(state.tyre_force_rear_N, state.fz_rear_N, v),
             tyre,
             vehicle.tyre_capacity_JpK,
         ),

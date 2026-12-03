@@ -2,14 +2,41 @@
 
 本專案依開發階段（S0、S1…）記錄變更，新的在上面。目前沒有發布版號。
 
+## S3 模擬 API 與測試功能，契約 v0.5.0（2026-12-04）
+
+尚未提交。提案與量測見 `docs/decisions/0006-s3-api.md`。
+
+### 新增
+
+- `POST /api/simulate`、`POST /api/estimate`、`GET /api/tracks`、`/api/tracks/{slug}`、`/api/runs/{id}`。
+- `backend/app/services/`：模擬與快取、即時預估。
+- migration `002_sim.sql`：`tracks`、`runs`。啟動時寫入校準值與三條種子賽道。
+- 種子賽道 `speedway`（低下壓力）、`twisty`（高下壓力），`composite` 為中下壓力。
+- `fast` 精度（`app/sim/path.py`）。
+- `sim_hash`、`scenario_hash`。
+- `main_cost`：單項界線加加權界線。`uncertainty_pct`：沒有受損 0.9，受損 2.9。
+- 核對後（`docs/decisions/0007-s3-review.md`）：預估的 `ay_max_g` 改取 100 m 定半徑彎道；新增警告代碼 `not_converged`；範例低下壓力車加大散熱。
+
+### 修正
+
+- 單圈熱迭代偶爾不收斂（S2）：直道上前向步會跨過轉速上限。部分車的圈速改變，最大 0.014%。
+- 前胎偏冷（v0.4.0 起）：胎熱加入滾動生熱 `C_rr·Fz·v`，`tire.heat_fraction` 0.04 改 0.025。範例車圈速約改變 −1.4 到 +0.2 s。
+- `MODEL_SEMVER` 升到 0.3.0。
+
+### 已知限制
+
+- 過熱嚴重的車熱迭代仍可能剛好超過門檻，結果帶 `not_converged`。
+- 受損車的單圈很慢，`fast` 誤差可達 2.9%。
+- `/api/estimate/sweep` 不做，記在 `docs/ideas.md`。
+
 ## 契約 v0.4.0：暖胎圈與複合賽道（2026-12-03）
 
-尚未提交。提案見 `docs/decisions/0005-warmup-lap-composite-track.md`。
+提交 `16c304c`（含下面的 S2）。提案見 `docs/decisions/0005-warmup-lap-composite-track.md`。
 
 ### 新增
 
 - 複合型賽道 `shared/fixtures/tracks/composite.json`：約 3.8 km，R21 到 R222 的彎道與最長 844 m 直道。
-- `backend/tests/sim/test_warmup_composite.py`：7 個測試。
+- `backend/tests/sim/test_warmup_composite.py`：7 個測試。提交後經同意把「一圈暖不熱冷胎」的測試改用複合賽道，門檻不變（尚未提交）。後端 1033 個、前端 3 個測試通過。
 
 ### 變更
 
@@ -18,16 +45,16 @@
 
 ### 已知限制
 
-- 前胎仍低於最佳溫度，計時圈中持續下降（另案處理）。
+- 前胎仍低於最佳溫度，計時圈中持續下降（S3 已處理）。
 
 ## S2 物理核心（2026-12-03）
 
-尚未提交。後端 1026 個、前端 3 個測試通過；後端覆蓋率 99%。
+提交 `16c304c`。完成時後端 1026 個、前端 3 個測試通過；後端覆蓋率 99%。
 
 ### 新增
 
 - `backend/app/sim/`：`simulate()`，L1 質點與 L2 單軌模型；`lap`、`straight`、`corner`、`wind` 四種測試。
-- 校準值 136 筆：`backend/app/db/calibration_seed.py`（清單 `docs/decisions/0003-calibration-values.md`，已同意）。尚未在應用程式啟動時寫入資料庫。
+- 校準值 136 筆：`backend/app/db/calibration_seed.py`（清單 `docs/decisions/0003-calibration-values.md`，已同意）。尚未在應用程式啟動時寫入資料庫（S3 已完成）。
 - `docs/physics.md`：公式、出處、使用的校準鍵、範圍檢驗。最高速範圍比照 F1 已知紀錄定為 340 到 413 km/h。
 - `backend/tests/sim/`：155 個測試。實作後經同意調整兩個測試的條件（`docs/decisions/0004-s2-test-conflicts.md`）。
 - 測試套件 `hypothesis==6.170.27`。

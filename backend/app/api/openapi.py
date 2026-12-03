@@ -1,4 +1,4 @@
-"""OpenAPI document, including contract models that no endpoint uses yet."""
+"""OpenAPI document, naming the contract models Track and SimResult."""
 
 from typing import Any
 

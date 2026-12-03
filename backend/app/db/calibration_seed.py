@@ -459,9 +459,9 @@ CALIBRATION: tuple[tuple[str, float, str, str], ...] = (
     ),
     (
         "tire.heat_fraction",
-        0.04,
+        0.025,
         "-",
-        "估計：輪胎力乘車速中轉為胎體熱的比例",
+        "估計：輪胎力乘車速中轉為胎體熱的比例；另計滾動阻力生熱後由 0.04 下修（docs/decisions/0007 第 5 節）",
     ),
     (
         "tire.thermal_capacity_JpK",

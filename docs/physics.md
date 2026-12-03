@@ -2,7 +2,7 @@
 
 物理核心在 `backend/app/sim/`。全部是純函式，同樣的輸入得到位元相同的輸出。單位一律 SI。
 
-入口是 `simulate(car, calibration, test, level)`。`level` 為 `L1`（質點）或 `L2`（單軌，預設）。
+入口是 `simulate(car, calibration, test, level, fidelity)`。`level` 為 `L1`（質點）或 `L2`（單軌，預設）；`fidelity` 為 `full`（預設）或 `fast`（第 7 節）。
 
 可調數值全部來自 `calibration` 表，沒有程式內的預設值。數值與出處在 `backend/app/db/calibration_seed.py`，審查紀錄在 `docs/decisions/0003-calibration-values.md`。本文只列公式與用到的鍵。
 
@@ -104,10 +104,12 @@
 | 前向掃描 | 驅動（後輪驅動）、阻力、摩擦圓決定最大加速度，中點法積分 `v²` |
 | 後向掃描 | 煞車力 `min(前軸可用/前比例, 後軸可用/(1−前比例), 硬體上限)`，與載荷轉移一起求解 |
 | 封閉圈 | 由最低限速節點開始，兩向掃描到不再改變 |
-| 彎中穩定 | 一個步長內不跨過加速度為零的車速 |
+| 穩定步長 | 一個步長內不跨過加速度改變正負號的車速：彎中的平衡車速，以及下一檔拉不動時的轉速上限 |
 | 最低速 | 1 m/s，避免沒有抓地力的車讓圈時變成無限大 |
 
 準穩態前後掃描是單圈模擬的常見作法 [MIL]；上表的數值細節是 [本]。
+
+**`fast` 精度** [本]：曲率彼此相差不超過 0.002 1/m 的連續路段視為同一段彎或直道，各自切成不超過 25 m 的段，段內的曲率、坡度、側傾與路面倍率取平均。彎道的半徑與總轉角因此不變（均勻地每 25 m 取一段會讓圈速一律偏快 0.5% 到 2.6%）。物理公式與 `full` 相同。`wind`、`straight`、`corner` 沒有賽道，兩種精度結果相同。
 
 鍵：`brake.force_per_diameter_Npm`
 
@@ -126,7 +128,7 @@
 | 部位 | 吸熱 [本] | 散熱 `hA` [本] | 用到的鍵 |
 | --- | --- | --- | --- |
 | 引擎 | `k·油門·P_ice/η + 摩擦功率` | `h·max(v, v_min)·A_rad·√(A_inlet/A_ref)` | `engine.coolant_heat_fraction`、`engine.thermal_capacity_JpK`、`cooling.conductance_per_area_speed`、`cooling.inlet_ref_area_m2`、`cooling.min_air_speed_mps` |
-| 輪胎（每軸） | `k·軸合力·v` | `base + c·v` | `tire.heat_fraction`、`tire.thermal_capacity_JpK`、`tire.conductance_base_WpK`、`tire.conductance_per_speed` |
+| 輪胎（每軸） | `(k·軸合力 + C_rr·軸法向負荷)·v`，後項是滾動阻力消耗的功率 | `base + c·v` | `tire.heat_fraction`、`tire.rolling_resistance`、`tire.thermal_capacity_JpK`、`tire.conductance_base_WpK`、`tire.conductance_per_speed` |
 | 煞車碟（前後各一） | 煞車功率分到兩碟，後軸扣掉回收 | `base + c·v` | `brake.carbon_specific_heat_JpkgK`、`brake.steel_specific_heat_JpkgK`、`brake.conductance_base_WpK`、`brake.conductance_per_speed` |
 
 降額（線性、有下限）[本]：

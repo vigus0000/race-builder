@@ -13,8 +13,17 @@ NEUTRAL_GRADIENT_DEG_PER_G = 0.05
 
 FUEL_DISTANCES_M = {"race": RACE_DISTANCE_M, "final_lap": FINAL_LAP_DISTANCE_M}
 
+# Fast fidelity (docs/contract.md section 4). Samples whose curvature stays within
+# the tolerance form one stretch, cut into segments no longer than FAST_SEGMENT_M.
+FAST_SEGMENT_M = 25.0
+FAST_CURVATURE_TOLERANCE_1PM = 2e-3
+# Largest measured gap between a fast and a full lap time (docs/physics.md),
+# for cars without damage and for damaged cars (retirement_risk > 0).
+FAST_LAP_UNCERTAINTY_PCT = 0.9
+FAST_DAMAGED_LAP_UNCERTAINTY_PCT = 2.9
+
 # Upper bound of the speed searches; far above any car the contract allows.
 V_CAP_MPS = 200.0
 
 # Part of model_version. Raise it whenever a code change alters any number.
-MODEL_SEMVER = "0.2.0"
+MODEL_SEMVER = "0.3.0"

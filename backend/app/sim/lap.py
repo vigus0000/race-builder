@@ -8,8 +8,8 @@ the timed lap, and the warm-up lap uses the same values.
 import math
 from typing import NamedTuple
 
-from app.schemas.track import Track
 from app.sim.model import Condition, State
+from app.sim.path import Path
 from app.sim.reliability import DamageEffects
 from app.sim.solver import closed_profile
 from app.sim.thermal import periodic_temperatures_C, temperature_step_C
@@ -41,6 +41,10 @@ class Lap(NamedTuple):
     temperatures: Temperatures
     ers_soc: list[float]  # n + 1
     ers_limited: list[bool]  # n
+    # How the thermal loop ended; a model without one takes a single pass.
+    iterations: int = 1
+    temperature_error_K: float = 0.0
+    converged: bool = True
 
 
 def _start_temperatures(vehicle: Vehicle, nodes: int) -> Temperatures:
@@ -52,14 +56,14 @@ def _start_temperatures(vehicle: Vehicle, nodes: int) -> Temperatures:
 
 
 def _conditions(
-    track: Track, damage: DamageEffects, temps: Temperatures, ers: list[float]
+    path: Path, damage: DamageEffects, temps: Temperatures, ers: list[float]
 ) -> list[Condition]:
     return [
         Condition(
-            curvature_1pm=track.curvature_1pm[i],
-            bank_rad=track.bank_rad[i],
-            grade=track.grade[i],
-            grip=track.friction_scale[i] * damage.grip_factor,
+            curvature_1pm=path.curvature_1pm[i],
+            bank_rad=path.bank_rad[i],
+            grade=path.grade[i],
+            grip=path.friction_scale[i] * damage.grip_factor,
             tyre_temp_front_C=temps.tyre_front[i],
             tyre_temp_rear_C=temps.tyre_rear[i],
             engine_temp_C=temps.engine[i],
@@ -71,16 +75,16 @@ def _conditions(
     ]
 
 
-def _drive(model, conditions: list[Condition], ds: float):
+def _drive(model, conditions: list[Condition], ds: list[float]):
     """Speeds, node times, segment durations and states for fixed conditions."""
     speeds = closed_profile(model, conditions, ds)
     speeds.append(speeds[0])
     times, durations, states = [0.0], [], []
     for i, condition in enumerate(conditions):
         v0, v1 = speeds[i], speeds[i + 1]
-        durations.append(2 * ds / (v0 + v1))
+        durations.append(2 * ds[i] / (v0 + v1))
         times.append(times[-1] + durations[-1])
-        states.append(model.state(v0, (v1 * v1 - v0 * v0) / (2 * ds), condition))
+        states.append(model.state(v0, (v1 * v1 - v0 * v0) / (2 * ds[i]), condition))
     return speeds, times, durations, states
 
 
@@ -99,14 +103,14 @@ def _tyres_over_lap(
     front, rear = [start[0]], [start[1]]
     for v, dt, state in zip(_middle_speeds(speeds), durations, states):
         conductance = vehicle.tyre_conductance_WpK(v)
-        for temps, force in (
-            (front, state.tyre_force_front_N),
-            (rear, state.tyre_force_rear_N),
+        for temps, force, load in (
+            (front, state.tyre_force_front_N, state.fz_front_N),
+            (rear, state.tyre_force_rear_N, state.fz_rear_N),
         ):
             temps.append(
                 temperature_step_C(
                     temps[-1],
-                    vehicle.tyre_heat_W(force, v),
+                    vehicle.tyre_heat_W(force, load, v),
                     conductance,
                     vehicle.ambient_C,
                     vehicle.tyre_capacity_JpK,
@@ -170,15 +174,15 @@ def _battery(vehicle: Vehicle, durations: list[float], states: list[State]):
     return fractions, soc, limited
 
 
-def run_lap(vehicle: Vehicle, model, track: Track, damage: DamageEffects) -> Lap:
-    n = len(track.curvature_1pm)
+def run_lap(vehicle: Vehicle, model, path: Path, damage: DamageEffects) -> Lap:
+    n = len(path.curvature_1pm)
     temps = _start_temperatures(vehicle, n + 1)
     has_ers = vehicle.ers_capacity_J > 0
     ers = [1.0 if has_ers else 0.0] * n
 
     if not model.thermal:  # L1 keeps temperatures and battery fixed
         speeds, times, _, states = _drive(
-            model, _conditions(track, damage, temps, ers), track.ds_m
+            model, _conditions(path, damage, temps, ers), path.ds_m
         )
         charge = [1.0 if has_ers else 0.0] * (n + 1)
         return Lap(speeds, times, states, temps, charge, [False] * n)
@@ -186,20 +190,20 @@ def run_lap(vehicle: Vehicle, model, track: Track, damage: DamageEffects) -> Lap
     tyre_start = (temps.tyre_front[0], temps.tyre_rear[0])
     warm_up = [temps.tyre_front, temps.tyre_rear]
     weight, previous = _RELAXATION, math.inf
-    for _ in range(_MAX_ITERATIONS):
+    for iteration in range(1, _MAX_ITERATIONS + 1):
         # The warm-up lap, from the starting tyre temperature.
         conditions = _conditions(
-            track,
+            path,
             damage,
             temps._replace(tyre_front=warm_up[0], tyre_rear=warm_up[1]),
             ers,
         )
-        speeds, _, durations, states = _drive(model, conditions, track.ds_m)
+        speeds, _, durations, states = _drive(model, conditions, path.ds_m)
         new_warm_up = _tyres_over_lap(vehicle, speeds, durations, states, tyre_start)
 
         # The timed lap, starting where the warm-up lap ends.
         speeds, times, durations, states = _drive(
-            model, _conditions(track, damage, temps, ers), track.ds_m
+            model, _conditions(path, damage, temps, ers), path.ds_m
         )
         carried = (new_warm_up[0][-1], new_warm_up[1][-1])
         new = Temperatures(
@@ -214,7 +218,8 @@ def run_lap(vehicle: Vehicle, model, track: Track, damage: DamageEffects) -> Lap
             for a, b in zip(new_part, old_part)
         )
         ers_error = max(abs(a - b) for a, b in zip(fractions, ers))
-        if temp_error < _TEMP_TOLERANCE_K and ers_error < _ERS_TOLERANCE:
+        converged = temp_error < _TEMP_TOLERANCE_K and ers_error < _ERS_TOLERANCE
+        if converged:
             break
 
         # Relax towards the new values, more gently if the error stops falling.
@@ -228,4 +233,6 @@ def run_lap(vehicle: Vehicle, model, track: Track, damage: DamageEffects) -> Lap
         temps = Temperatures(*(relax(old, target) for old, target in zip(temps, new)))
         ers = relax(ers, fractions)
 
-    return Lap(speeds, times, states, new, soc, limited)
+    return Lap(
+        speeds, times, states, new, soc, limited, iteration, temp_error, converged
+    )

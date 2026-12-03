@@ -58,6 +58,10 @@ export interface CarVersion {
   spec: CarSpec;
 }
 
+export interface CarVersionRef {
+  car_version_id: number;
+}
+
 export interface Chassis {
   wheelbase_m: number;
   track_front_m: number;
@@ -75,6 +79,10 @@ export interface Chassis {
 export interface Cooling {
   radiator_area_m2: number;
   inlet_area_m2: number;
+}
+
+export interface CornerParams {
+  radius_m?: number;
 }
 
 export interface CornerResult {
@@ -109,6 +117,22 @@ export interface ErrorInfo {
   details: ErrorDetail[];
 }
 
+export interface EstimateRequest {
+  car: CarSpec;
+  base?: CarSpec | CarVersionRef | null;
+  track_slug: string;
+}
+
+export interface EstimateResult {
+  fidelity: "fast";
+  model_version: string;
+  current: Metrics;
+  base: Metrics;
+  delta: Metrics;
+  uncertainty_pct: number;
+  main_cost: "lap_time_s" | "v_max_mps" | "ay_max_g" | "brake_dist_300_0_m" | "tire_temp_max_C" | "engine_temp_max_C" | "reliability_index" | "downforce_ref_N" | "drag_ref_N" | "total_mass_kg" | "peak_power_W" | null;
+}
+
 export interface LapResult {
   schema_version: 1;
   fidelity: "full" | "fast";
@@ -138,6 +162,20 @@ export interface Livery {
   number: number;
 }
 
+export interface Metrics {
+  lap_time_s: number;
+  v_max_mps: number;
+  ay_max_g: number;
+  brake_dist_300_0_m: number;
+  tire_temp_max_C: number;
+  engine_temp_max_C: number;
+  reliability_index: number;
+  downforce_ref_N: number;
+  drag_ref_N: number;
+  total_mass_kg: number;
+  peak_power_W: number;
+}
+
 export interface Part {
   key: string;
   min_value: number | null;
@@ -165,12 +203,39 @@ export interface PowerUnit {
   ers_power_W: number;
 }
 
+export interface RunRecord {
+  run_id: number;
+  result: LapResult | StraightResult | CornerResult | WindResult;
+}
+
 export interface Sector {
   name: string;
   start_s_m: number;
 }
 
+export interface SimRequest {
+  car: CarSpec | CarVersionRef;
+  test_type: "wind" | "straight" | "corner" | "lap";
+  fidelity: "full" | "fast";
+  track_slug?: string | null;
+  fuel_mode?: "race" | "final_lap";
+  params?: WindParams | StraightParams | CornerParams | null;
+}
+
+export interface SimResponse {
+  run_id: number;
+  cached: boolean;
+  elapsed_ms: number;
+  result: LapResult | StraightResult | CornerResult | WindResult;
+}
+
 export type SimResult = LapResult | StraightResult | CornerResult | WindResult;
+
+export interface StraightParams {
+  mode?: "accel" | "brake";
+  v_start_mps?: number | null;
+  v_end_mps?: number | null;
+}
 
 export interface StraightResult {
   schema_version: 1;
@@ -233,8 +298,17 @@ export interface Track {
   sectors: Sector[];
 }
 
+export interface TrackSummary {
+  slug: string;
+  name: string;
+  source: string;
+  downforce_class: "low" | "mid" | "high";
+  closed: boolean;
+  length_m: number;
+}
+
 export interface Warning {
-  code: "engine_overtemp" | "tire_overtemp" | "tire_cold" | "brake_fade" | "power_derate" | "ers_depleted" | "traction_limited" | "reliability_low" | "vehicle_damage" | "retired";
+  code: "engine_overtemp" | "tire_overtemp" | "tire_cold" | "brake_fade" | "power_derate" | "ers_depleted" | "traction_limited" | "reliability_low" | "vehicle_damage" | "retired" | "not_converged";
   at_s_m: number | null;
   severity: "info" | "warn" | "critical";
 }
@@ -243,6 +317,10 @@ export interface Weight {
   ballast_mass_kg: number;
   ballast_x_frac: number;
   ballast_height_m: number;
+}
+
+export interface WindParams {
+  speeds_mps?: number[];
 }
 
 export interface WindResult {

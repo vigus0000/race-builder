@@ -132,7 +132,7 @@
 | `tire.mf_lat_c` | 1.4 | - | 估計：取 1.4，使側向力峰值後只緩慢下降 |
 | `tire.mf_lat_e` | -0.5 | - | 估計：取小幅負值，讓側向力峰值附近較平緩 |
 | `tire.rolling_resistance` | 0.012 | - | 估計：假設賽車胎滾動阻力約百分之一，未查證量測值 |
-| `tire.heat_fraction` | 0.04 | - | 估計：輪胎力乘車速中轉為胎體熱的比例 |
+| `tire.heat_fraction` | 0.025 | - | 估計：輪胎力乘車速中轉為胎體熱的比例；另計滾動阻力生熱後由 0.04 下修（docs/decisions/0007 第 5 節） |
 | `tire.thermal_capacity_JpK` | 30000 | J/K | 估計：每軸兩條胎，約 20 kg 橡膠 |
 | `tire.conductance_base_WpK` | 50 | W/K | 估計：假設靜止時每軸兩胎的對流與輪圈散熱 |
 | `tire.conductance_per_speed` | 3.5 | J/(m*K) | 估計：每軸隨車速增加的散熱，使胎溫落在約 100 °C |

@@ -199,5 +199,5 @@ def speed_profile(
         raise ValueError("only closed paths are supported")
     model = PointMassModel(vehicle)
     conditions = [Condition(curvature_1pm=kappa) for kappa in curvature_1pm]
-    speeds = closed_profile(model, conditions, ds_m)
+    speeds = closed_profile(model, conditions, [ds_m] * len(conditions))
     return speeds + speeds[:1]

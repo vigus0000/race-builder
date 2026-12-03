@@ -1,7 +1,7 @@
 # contract.md：CarSpec、Track、SimResult 契約
 
-- 版本：v0.4.0，對應 `schema_version = 1`
-- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動與 v0.3.0 的模擬輸出欄位（`docs/decisions/0002-s2-sim-outputs.md`）已同步到程式
+- 版本：v0.5.0，對應 `schema_version = 1`
+- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動與 v0.3.0 的模擬輸出欄位（`docs/decisions/0002-s2-sim-outputs.md`）已同步到程式。v0.5.0 的模擬 API 見 `docs/decisions/0006-s3-api.md` 與 `0007-s3-review.md`
 - 範圍：後端 Pydantic v2 模型、JSON 形狀、驗證規則、雜湊規則、版本與遷移、API 信封
 
 這份文件是 S1 的唯一依據。程式與文件不一致時，以這份文件為準，先改文件再改程式。
@@ -256,7 +256,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 
 ## 4. Track
 
-賽道以固定弧長間距的取樣點表示。賽道檔不存「快速版」，快速模式由模擬器自行降採樣到約 25 m 一段。
+賽道以固定弧長間距的取樣點表示。賽道檔不存「快速版」，快速模式由模擬器自行降採樣：曲率相同的路段各自切成不超過 25 m 的段，彎道的半徑與總轉角不變。
 
 | 欄位 | 型別 | 單位 | 範圍 | 說明 |
 | --- | --- | --- | --- | --- |
@@ -291,10 +291,10 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | --- | --- | --- |
 | `car` | CarSpec 或 `{ "car_version_id": int }` | 直接給規格，或引用已存檔的版本 |
 | `test_type` | enum | `wind`、`straight`、`corner`、`lap` |
-| `fidelity` | enum | `full` 或 `fast`。`full` 用賽道原始取樣，`fast` 降採樣到約 25 m，兩者物理相同 |
-| `track_slug` | string 或 null | `lap` 必填，其餘必須為 null |
+| `fidelity` | enum | 必填。`full` 或 `fast`。`full` 用賽道原始取樣，`fast` 降採樣（第 4 節），兩者物理相同。沒有賽道的測試兩者結果相同 |
+| `track_slug` | string 或 null | 預設 null。`lap` 必填，其餘必須為 null |
 | `fuel_mode` | enum | `race`（預設）或 `final_lap`。起跑燃油量以完賽 300 km 或最後一圈 6.25 km 計算，由模擬器依引擎規格算出 |
-| `params` | object 或 null | 依 `test_type` 而定，見下表 |
+| `params` | object 或 null | 預設 null，即全部使用下表的預設值。依 `test_type` 而定 |
 
 `TestParams`：
 
@@ -305,6 +305,8 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `straight` | `v_start_mps`、`v_end_mps` | 0 到 150 | accel：0 到 83.333；brake：83.333 到 0 | 起訖速度。accel 要求 `v_end > v_start`，brake 要求 `v_end < v_start` |
 | `corner` | `radius_m` | 10 到 1000 | 100 | 定半徑迴旋的半徑 |
 | `lap` | 無 | | | `params` 必須為 null |
+
+引用版本（`car_version_id`）需要 `X-Player-Id`：缺少或無效回 `bad_request`，版本不存在回 `not_found`，別人的車回 `forbidden`。賽道不存在回 `not_found`。
 
 ### 5.2 SimResult 共同欄位
 
@@ -437,7 +439,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | 欄位 | 型別 | 說明 |
 | --- | --- | --- |
 | `car` | CarSpec | 目前的設計 |
-| `base` | CarSpec、`{ "car_version_id": int }` 或 null | 基準車。null 時用範例車 |
+| `base` | CarSpec、`{ "car_version_id": int }` 或 null | 基準車。預設 null，即範例車。引用版本的規則同 5.1 |
 | `track_slug` | string | 用來預估圈速的賽道 |
 
 回應 `EstimateResult`：
@@ -449,8 +451,30 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `current` | Metrics | 目前車的指標 |
 | `base` | Metrics | 基準車的指標 |
 | `delta` | Metrics | `current − base`，逐欄相減 |
-| `uncertainty_pct` | float | 預估圈速的誤差範圍（百分比），由 fast 與 full 的實測差距統計而來 |
-| `main_cost` | string 或 null | 這項改動的主要代價，值為指標欄位名稱，例如 `v_max_mps` |
+| `uncertainty_pct` | float | 預估圈速的誤差範圍（百分比），由 fast 與 full 的實測差距統計而來。目前車與基準車都沒有受損時為 0.9；任一台的 `fast` 單圈 `retirement_risk > 0` 時為 2.9 |
+| `main_cost` | string 或 null | 這項改動的主要代價，值為指標欄位名稱，例如 `v_max_mps`。規則見下文 |
+
+估計一律使用 `fuel_mode = race`。指標來自 `fast` 單圈、`fast` 300→0 煞停與 `fast` 100 m 定半徑彎道，並使用同一份快取。
+
+**`main_cost`**
+
+只看下表五個指標。惡化量是 `delta` 往惡化方向的大小；改善不計，也不抵銷其他指標的惡化。
+
+| 指標 | 惡化方向 | 單項界線 | 權重 |
+| --- | --- | --- | --- |
+| `v_max_mps` | 變小 | 1.0 m/s | 1.0 |
+| `ay_max_g` | 變小 | 0.05 g | 1.0 |
+| `brake_dist_300_0_m` | 變大 | 2.0 m | 1.0 |
+| `engine_temp_max_C` | 變大 | 3 °C | 0.5 |
+| `reliability_index` | 變小 | 0.02 | 1.5 |
+
+1. 加權分數 = 權重 × 惡化量 ÷ 單項界線。
+2. 有指標的惡化量**超過**單項界線時，在超過的指標中取分數最高者。
+3. 沒有任何一項超過，但所有惡化指標的分數總和**達到**加權界線 2.0 時，取分數最高者。
+4. 其餘情況為 null。
+5. 分數相同時取表中較前面的指標。
+
+界線與權重是遊戲設定，不屬於 `calibration`。圈速是整體結果；下壓力、阻力、質量、功率是原因；胎溫高低都可能不好，因此都不列入。
 
 `Metrics`：
 
@@ -458,7 +482,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | --- | --- | --- |
 | `lap_time_s` | s | 單圈 |
 | `v_max_mps` | m/s | 單圈 |
-| `ay_max_g` | g | 單圈 |
+| `ay_max_g` | g | 定半徑彎道（半徑 100 m）。不取單圈最大值：那可能出現在全油門的快彎，反映車速而不是抓地力 |
 | `brake_dist_300_0_m` | m | 直線煞停（300 km/h 煞到 0，即 83.333 m/s） |
 | `tire_temp_max_C` | °C | 單圈 |
 | `engine_temp_max_C` | °C | 單圈 |
@@ -468,7 +492,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `total_mass_kg` | kg | `CarSummary` |
 | `peak_power_W` | W | `CarSummary` |
 
-「預估與實測的差距」由同一個函式 `metrics_from_results(lap, straight_brake)` 從完整測試的 SimResult 算出 `Metrics`，再與 `current` 比較，因此兩者欄位一定一致。
+「預估與實測的差距」由同一個函式 `metrics_from_results(lap, straight_brake, corner)` 從完整測試的 SimResult 算出 `Metrics`，再與 `current` 比較，因此兩者欄位一定一致。
 
 參數掃描（拖動滑桿後的最佳區間曲線）建議使用 `POST /api/estimate/sweep`，但目前不在 S3 的 API 表中，列入第 11 節的待決事項。
 
@@ -488,18 +512,27 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 
 ### 7.2 快取鍵
 
-`runs` 的唯一鍵為 `(sim_hash, track_id, test_type, fidelity, model_version)`，其中 `model_version` 內含校準雜湊前 8 碼，因此：
+`runs` 的唯一鍵為 `(sim_hash, track_id, test_type, fidelity, model_version, scenario_hash)`，其中 `model_version` 內含校準雜湊前 8 碼，因此：
 
 - **任何會改變數值輸出的程式變更，必須提高 `model_version` 的語意版本。**
 - **校準資料表有任何異動，`model_version` 會自動改變**，舊快取不會被誤用。
-- 目前的唯一鍵沒有包含 `fuel_mode` 與 `TestParams`，S3 建立 `runs` 前需要補上（見 `docs/decisions/0002-s2-sim-outputs.md` 第 5 節）。
+- `scenario_hash` 是正規化 JSON（`fuel_mode`、補齊預設值的 `params`、賽道資料的雜湊或 null）的 SHA-256。省略參數與明寫預設值是同一筆快取；賽道資料一改，舊結果就不會被命中。
 - 風洞、直線與彎道的結果也存入 `runs`，其 `track_id` 使用保留賽道 `__none__`（S3 的 migration 預先插入）。
 
 ### 7.3 `sim_hash`
 
 只用於快取，S3 實作。步驟與 7.1 相同，但在序列化前移除 `livery`。
 
-命中快取時，回傳前把 `result.spec_hash` 換成請求車輛的 `spec_hash`。
+命中快取時不呼叫模擬器，回傳前把 `result.spec_hash` 換成請求車輛的 `spec_hash`。
+
+### 7.4 資料表與種子資料
+
+| 資料表 | 欄位 |
+| --- | --- |
+| `tracks` | `id`、`slug`（唯一）、`data_json`（Track 的 JSON；只有保留賽道 `__none__` 是 NULL） |
+| `runs` | `id`（即 `run_id`）、`sim_hash`、`track_id`、`test_type`、`fidelity`、`model_version`、`scenario_hash`、`result_json` |
+
+應用程式啟動時，在 migration 之後以版控中的檔案覆寫校準值與三條種子賽道（`shared/fixtures/tracks/` 的 `speedway`、`composite`、`twisty`）。直接改資料庫的值會在下次啟動時被蓋回。
 
 ## 8. 版本與遷移
 
@@ -508,7 +541,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | 只增不減 | 新版本只能新增欄位且必須有預設值，或放寬範圍；不得刪除或改名欄位 |
 | 遷移函式 | 每個版本差距對應一個純函式 `migrate_vN_to_vM(dict) -> dict`，放在 `schemas/migrations.py` |
 | 存檔不改寫 | `car_versions` 為 append-only，舊版資料原樣保留，載入時才遷移 |
-| 版本號 | 文件版本用語意版本（本文 v0.4.0）。`schema_version` 只在欄位結構變動時加 1 |
+| 版本號 | 文件版本用語意版本（本文 v0.5.0）。`schema_version` 只在欄位結構變動時加 1 |
 | 變更流程 | 先在 `docs/decisions/` 寫提案，更新本文件，再改程式與 fixtures，最後跑全部契約測試 |
 
 一次性例外：v0.3.0 在 `CarSummary` 與 `LapResult` 新增沒有預設值的輸出欄位。當時還沒有儲存任何模擬結果，因此不需要遷移（使用者已於 2026-12-03 確認）。
@@ -559,6 +592,14 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 - 離散欄位（`aspiration`、`compound` 等）每個選項各一列，`key` 為 `路徑=值`，例如 `tires.compound=soft`。
 - 花費規則的初始草案：離散選項的花費為該列 `cost`；連續欄位的花費由 0（在 `min_value`）線性增加到 `cost`（在 `max_value`）。這個規則在 S4 實作預算系統時，依手感調整。
 
+### 9.4 讀取端點
+
+| 端點 | 回應 |
+| --- | --- |
+| `GET /api/tracks` | `TrackSummary[]`：`slug`、`name`、`source`、`downforce_class`、`closed`、`length_m`。不含 `__none__` |
+| `GET /api/tracks/{slug}` | `Track`。不存在或 `__none__` 回 `not_found` |
+| `GET /api/runs/{id}` | `RunRecord`：`run_id`、`result`。不檢查玩家；`result` 不含完整車輛規格 |
+
 ## 10. 與 Agent 開發計劃書草案的差異
 
 Agent 開發計劃書第 4 節的 TypeScript 草案是早期版本，與本文件衝突時以本文件為準。
@@ -583,14 +624,15 @@ Agent 開發計劃書第 4 節的 TypeScript 草案是早期版本，與本文�
 | OQ-2 | 零件質量如何來？ | **已決定：** `calibration` 提供各零件的質量、材料密度與位置，模擬器加總。以公開資料為主；查不到的用估計值，`source` 寫明「估計」與推算方式，逐筆同意 | S2 |
 | OQ-3 | 第 3 節各範圍是否過寬或過窄？ | **已決定：** 缸數 6 到 10、前後胎寬一致，其餘維持 | S1、S2 |
 | OQ-4 | 預算花費規則 | 依 9.3 的草案實作，S4 試玩後調整 | S4 |
-| OQ-5 | 是否提供 `POST /api/estimate/sweep`？ | 建議提供，S3 一併加入 | S3、S4 |
-| OQ-6 | 賽道資料的來源 | 起步 3 條自製，`source` 寫 `original` | S3 |
-| OQ-7 | `fast` 與 `full` 圈速差的門檻（目前採 2%）是否合理？ | S3 量測後調整，並把實測統計寫進 `uncertainty_pct` | S3 |
-| OQ-8 | 單圈 SimResult 的大小（取樣點數乘上 19 條陣列） | S3 量測回應大小，過大時考慮抽稀或壓縮 | S3、S5 |
+| OQ-5 | 是否提供 `POST /api/estimate/sweep`？ | **已決定：** S3 不做，記在 `docs/ideas.md` | S4 以後 |
+| OQ-6 | 賽道資料的來源 | **已完成：** 3 條自製，`source` 為 `original` | S3 |
+| OQ-7 | `fast` 與 `full` 圈速差的門檻（目前採 2%）是否合理？ | **已決定：** 2% 門檻只適用於沒有受損的車（S3 實測最大 0.62%）。受損車實測最大 2.64%，見 OQ-13 | S3 |
+| OQ-8 | 單圈 SimResult 的大小（取樣點數乘上 19 條陣列） | S3 量測：三條種子賽道的 `full` 約 200 到 280 KB，`fast` 約 36 到 49 KB。暫不處理 | S5 |
 | OQ-9 | 缸數增加使油耗上升。比賽距離是多少，燃油如何決定？ | **已決定：** 比賽距離 300 km，燃油量自動計算，玩家不能設定 | S2 |
 | OQ-10 | `frontal_area_m2` 越小越好，沒有代價 | **已決定：** 暫時維持玩家輸入，之後隨擬真空氣動力設計一起調整 | S2 以後 |
 | OQ-11 | 高轉速以過熱與 `reliability_index` 限制。可靠度過低是否有遊戲後果？ | **已決定：** 車輛受損，影響速度、抓地力等指標，並有退賽風險。欄位見 `docs/decisions/0002-s2-sim-outputs.md` | S2、S4 |
 | OQ-12 | `wind`、`straight`、`corner` 沒有賽道，起跑燃油量以什麼計算？ | **已決定：** 依引擎規格自動計算，二選一：完賽 300 km 或最後一圈（預設 6.25 km）。欄位同上 | S2 |
+| OQ-13 | 受損車輛（`retirement_risk > 0`）的 `fast` 誤差超過 2%，`uncertainty_pct` 要怎麼回報？ | **已決定：** 依車況回報兩個值（第 6 節） | S3、S4 |
 
 ## 12. 契約測試要求
 
@@ -652,6 +694,7 @@ S1 必須讓下列測試全部通過，且之後每個階段都不得讓它們�
 | `reliability_low` | 可靠度低於門檻 |
 | `vehicle_damage` | 車輛受損，功率與抓地力下降（僅 `lap`） |
 | `retired` | 可靠度低於退賽門檻，嚴重度 `critical`（僅 `lap`） |
+| `not_converged` | 熱迭代用完次數上限仍未收斂，結果僅供參考。嚴重度 `warn`，`at_s_m` 為 null，一個結果最多一筆（僅 `lap`） |
 
 ### A.4 `drive_state` 代碼
 

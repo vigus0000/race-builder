@@ -14,10 +14,17 @@ from app.schemas.result import (
 )
 from app.schemas.track import Track
 from app.sim.calibration import Calibration
-from app.sim.constants import MODEL_SEMVER, REF_SPEED_MPS, V_300KPH_MPS
+from app.sim.constants import (
+    FAST_CURVATURE_TOLERANCE_1PM,
+    FAST_SEGMENT_M,
+    MODEL_SEMVER,
+    REF_SPEED_MPS,
+    V_300KPH_MPS,
+)
 from app.sim.engine import mean_piston_speed_mps
 from app.sim.lap import Lap, run_lap
 from app.sim.maneuvers import run_corner, run_straight
+from app.sim.path import Path, coarse_path, full_path
 from app.sim.pointmass import PointMass, PointMassModel
 from app.sim.reliability import DamageEffects, damage_effects, reliability_index
 from app.sim.samples import Recorder
@@ -81,6 +88,7 @@ def _point_mass_model(vehicle: Vehicle) -> PointMassModel:
 
 
 MODELS = {"L1": _point_mass_model, "L2": SingleTrack}
+FIDELITIES = ("full", "fast")
 
 
 def _summary(vehicle: Vehicle, model) -> CarSummary:
@@ -98,29 +106,29 @@ def _summary(vehicle: Vehicle, model) -> CarSummary:
     )
 
 
-def _sector_times(track: Track, times: list[float]) -> list[float]:
+def _sector_times(track: Track, path: Path, times: list[float]) -> list[float]:
     def time_at(s: float) -> float:
-        i = min(int(s / track.ds_m), len(times) - 2)
-        return times[i] + (times[i + 1] - times[i]) * (s / track.ds_m - i)
+        i, share = path.locate(s)
+        return times[i] + (times[i + 1] - times[i]) * share
 
     marks = [time_at(sector.start_s_m) for sector in track.sectors] + [times[-1]]
     return [later - earlier for earlier, later in zip(marks, marks[1:])]
 
 
-def _record_lap(vehicle: Vehicle, track: Track, lap: Lap) -> Recorder:
+def _record_lap(vehicle: Vehicle, path: Path, lap: Lap) -> Recorder:
     recorder = Recorder(vehicle)
-    n = len(track.curvature_1pm)
+    n = len(path.curvature_1pm)
     temps = lap.temperatures
     for node in range(n + 1):
         i = node % n  # the last node closes the lap
         v = lap.speeds[node]
         recorder.add(
-            node * track.ds_m,
+            path.nodes_m[node],
             lap.times[node],
-            track.x_m[i],
-            track.y_m[i],
+            path.x_m[node],
+            path.y_m[node],
             v,
-            v * v * track.curvature_1pm[i],
+            v * v * path.curvature_1pm[i],
             lap.states[i],
             temps.tyre_front[node],
             temps.tyre_rear[node],
@@ -139,7 +147,11 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
     c = vehicle.calibration.value
     unit = vehicle.car.power_unit
 
-    lap = run_lap(vehicle, model, track, _INTACT)
+    if common["fidelity"] == "fast":
+        path = coarse_path(track, FAST_SEGMENT_M, FAST_CURVATURE_TOLERANCE_1PM)
+    else:
+        path = full_path(track)
+    lap = run_lap(vehicle, model, path, _INTACT)
     piston_speed = mean_piston_speed_mps(
         unit.displacement_m3,
         unit.cylinders,
@@ -156,10 +168,12 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
         min_power_factor=c("reliability.min_power_factor"),
         min_grip_factor=c("reliability.min_grip_factor"),
     )
+    converged = lap.converged
     if damage.retirement_risk > 0:
-        lap = run_lap(vehicle, model, track, damage)
+        lap = run_lap(vehicle, model, path, damage)
+        converged = converged and lap.converged
 
-    recorder = _record_lap(vehicle, track, lap)
+    recorder = _record_lap(vehicle, path, lap)
     samples = recorder.series()
     warnings = recorder.warnings()
     if damage.retirement_risk > 0:
@@ -167,6 +181,8 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
         warnings.append(Warning(code="vehicle_damage", at_s_m=None, severity="warn"))
     if damage.retired:
         warnings.append(Warning(code="retired", at_s_m=None, severity="critical"))
+    if not converged:
+        warnings.append(Warning(code="not_converged", at_s_m=None, severity="warn"))
 
     return LapResult(
         **common,
@@ -174,7 +190,7 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
         test_type="lap",
         track_slug=track.slug,
         lap_time_s=lap.times[-1],
-        sector_times_s=_sector_times(track, lap.times),
+        sector_times_s=_sector_times(track, path, lap.times),
         v_max_mps=max(samples.v_mps),
         v_min_mps=min(samples.v_mps),
         ay_max_g=max(abs(a) for a in samples.ay_g),
@@ -253,17 +269,34 @@ def _wind(vehicle: Vehicle, model, test: WindTest, common: dict):
 _RUNNERS = {LapTest: _lap, StraightTest: _straight, CornerTest: _corner, WindTest: _wind}
 
 
-def simulate(car: CarSpec, calibration: Calibration, test, level: str = "L2"):
-    """Run one test. The same inputs always give the same SimResult."""
+def model_version(calibration: Calibration, level: str = "L2") -> str:
+    """The model_version that simulate() writes into its results."""
     if level not in MODELS:
         raise ValueError(f"unknown level: {level}")
+    return f"sim-{level}-{MODEL_SEMVER}+cal.{calibration.hash8}"
+
+
+def simulate(
+    car: CarSpec,
+    calibration: Calibration,
+    test,
+    level: str = "L2",
+    fidelity: str = "full",
+):
+    """Run one test. The same inputs always give the same SimResult.
+
+    fidelity "fast" only coarsens the track of a lap; the other tests have none.
+    """
+    version = model_version(calibration, level)
+    if fidelity not in FIDELITIES:
+        raise ValueError(f"unknown fidelity: {fidelity}")
     runner = _RUNNERS[type(test)]
     vehicle = Vehicle(car, calibration, test.fuel_mode)
     model = MODELS[level](vehicle)
     common = {
         "schema_version": 1,
-        "fidelity": "full",
-        "model_version": f"sim-{level}-{MODEL_SEMVER}+cal.{calibration.hash8}",
+        "fidelity": fidelity,
+        "model_version": version,
         "spec_hash": spec_hash(car),
         "summary": _summary(vehicle, model),
     }

@@ -1,7 +1,7 @@
 """Speed along a path: forward and backward sweeps (docs/physics.md, solver).
 
 A model provides limit_speed(condition), accelerate(v, condition) and
-brake(v, condition). Segment i joins node i and node i + 1.
+brake(v, condition). Segment i joins node i and node i + 1 and has its own length.
 """
 
 import math
@@ -51,8 +51,9 @@ def find_root(
 def _forward(model, v0: float, condition: Condition, ds: float) -> float:
     """Fastest speed one segment later.
 
-    In a corner the acceleration changes steeply near the speed where it is zero,
-    so a step is never allowed to cross that speed.
+    The acceleration can change sign steeply: near the speed where it is zero in
+    a corner, and at a rev limit when the next gear cannot hold that speed. A
+    step is never allowed to cross such a speed.
     """
 
     def rate(v: float) -> float:
@@ -62,7 +63,7 @@ def _forward(model, v0: float, condition: Condition, ds: float) -> float:
     middle = math.sqrt(max(v0 * v0 + a0 * ds, 0.0))
     a_middle = rate(middle)
     v1 = math.sqrt(max(v0 * v0 + 2 * ds * a_middle, 0.0))
-    if condition.curvature_1pm == 0.0 or a0 == 0.0:
+    if a0 == 0.0:
         return v1
     if a_middle * a0 < 0:
         end, a_end = middle, a_middle
@@ -82,7 +83,9 @@ def _backward(model, v1: float, condition: Condition, ds: float) -> float:
     return math.sqrt(max(v1 * v1 + 2 * ds * model.brake(middle, condition), 0.0))
 
 
-def closed_profile(model, conditions: Sequence[Condition], ds: float) -> list[float]:
+def closed_profile(
+    model, conditions: Sequence[Condition], ds: Sequence[float]
+) -> list[float]:
     """Speed at each of the n nodes of a lap that repeats."""
     n = len(conditions)
     limits = [max(model.limit_speed(c), MIN_SPEED_MPS) for c in conditions]
@@ -95,14 +98,18 @@ def closed_profile(model, conditions: Sequence[Condition], ds: float) -> list[fl
         for k in range(n):
             i = (start + k) % n
             j = (i + 1) % n
-            reachable = max(_forward(model, speeds[i], conditions[i], ds), MIN_SPEED_MPS)
+            reachable = max(
+                _forward(model, speeds[i], conditions[i], ds[i]), MIN_SPEED_MPS
+            )
             if reachable < speeds[j] - _PROFILE_TOLERANCE_MPS:
                 speeds[j] = reachable
                 changed = True
         for k in range(n):
             j = (start - k) % n
             i = (j - 1) % n
-            allowed = max(_backward(model, speeds[j], conditions[i], ds), MIN_SPEED_MPS)
+            allowed = max(
+                _backward(model, speeds[j], conditions[i], ds[i]), MIN_SPEED_MPS
+            )
             if allowed < speeds[i] - _PROFILE_TOLERANCE_MPS:
                 speeds[i] = allowed
                 changed = True

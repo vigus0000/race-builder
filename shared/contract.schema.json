@@ -1028,7 +1028,8 @@
               "traction_limited",
               "reliability_low",
               "vehicle_damage",
-              "retired"
+              "retired",
+              "not_converged"
             ],
             "title": "Code",
             "type": "string"

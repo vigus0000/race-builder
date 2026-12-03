@@ -179,8 +179,11 @@ class Vehicle:
     def engine_conductance_WpK(self, v_mps: float) -> float:
         return self._cooling_per_speed * max(v_mps, self._min_air_speed)
 
-    def tyre_heat_W(self, force_N: float, v_mps: float) -> float:
-        return self._tyre_heat_fraction * force_N * v_mps
+    def tyre_heat_W(self, force_N: float, load_N: float, v_mps: float) -> float:
+        """Heat into the tyres of one axle: from its force, and from rolling."""
+        # Everything the rolling resistance takes stays in the tyre.
+        rolling = self.rolling_resistance * load_N
+        return (self._tyre_heat_fraction * force_N + rolling) * v_mps
 
     def tyre_conductance_WpK(self, v_mps: float) -> float:
         base, per_speed = self._tyre_conductance

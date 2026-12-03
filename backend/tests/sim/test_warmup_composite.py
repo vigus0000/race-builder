@@ -121,6 +121,7 @@ def test_exactly_one_warm_up_lap_comes_first():
     calibration = (
         started_at(90.0)
         .with_value("tire.heat_fraction", 0.0)
+        .with_value("tire.rolling_resistance", 0.0)
         .with_value("tire.temp_width_C", 1e9)
     )
     ambient = calibration.value("environment.ambient_temp_C")
@@ -134,7 +135,11 @@ def test_exactly_one_warm_up_lap_comes_first():
 
 
 def test_one_lap_does_not_fully_warm_cold_tyres():
-    samples = lap(car(), calibration=started_at(25.0)).samples
+    # A full length circuit: a short lap barely heats cold tyres at all.
+    from app.sim import LapTest
+
+    test = LapTest(composite(), fuel_mode="final_lap")
+    samples = run(car(), test, calibration=started_at(25.0)).samples
 
     start, end = samples.tire_temp_rear_C[0], samples.tire_temp_rear_C[-1]
     assert start > 35.0
