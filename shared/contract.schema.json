@@ -471,6 +471,11 @@
             "title": "Drag Ref N",
             "type": "number"
           },
+          "fuel_mass_kg": {
+            "minimum": 0.0,
+            "title": "Fuel Mass Kg",
+            "type": "number"
+          },
           "peak_power_W": {
             "title": "Peak Power W",
             "type": "number"
@@ -492,6 +497,7 @@
         },
         "required": [
           "total_mass_kg",
+          "fuel_mass_kg",
           "cg_height_m",
           "weight_front_frac",
           "peak_power_W",
@@ -635,6 +641,12 @@
             "title": "Reliability Index",
             "type": "number"
           },
+          "retirement_risk": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Retirement Risk",
+            "type": "number"
+          },
           "samples": {
             "$ref": "#/$defs/TimeSeries"
           },
@@ -708,6 +720,7 @@
           "tire_temp_max_C",
           "engine_temp_max_C",
           "reliability_index",
+          "retirement_risk",
           "samples"
         ],
         "title": "LapResult",
@@ -1013,7 +1026,9 @@
               "power_derate",
               "ers_depleted",
               "traction_limited",
-              "reliability_low"
+              "reliability_low",
+              "vehicle_damage",
+              "retired"
             ],
             "title": "Code",
             "type": "string"

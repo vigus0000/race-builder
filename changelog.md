@@ -2,9 +2,54 @@
 
 本專案依開發階段（S0、S1…）記錄變更，新的在上面。目前沒有發布版號。
 
-## 契約 v0.2.0（2026-12-03，尚未提交）
+## 契約 v0.4.0：暖胎圈與複合賽道（2026-12-03）
 
-提案見 `docs/decisions/0001-s2-prerequisites.md`。後端 870 個、前端 3 個測試通過。
+尚未提交。提案見 `docs/decisions/0005-warmup-lap-composite-track.md`。
+
+### 新增
+
+- 複合型賽道 `shared/fixtures/tracks/composite.json`：約 3.8 km，R21 到 R222 的彎道與最長 844 m 直道。
+- `backend/tests/sim/test_warmup_composite.py`：7 個測試。
+
+### 變更
+
+- L2 單圈改為「暖胎一圈後的計時圈」。胎溫由暖胎起始溫度帶入，圈內持續變化；原本是無限重複圈的週期解。引擎、煞車、ERS 不變。
+- `MODEL_SEMVER` 升到 0.2.0。
+
+### 已知限制
+
+- 前胎仍低於最佳溫度，計時圈中持續下降（另案處理）。
+
+## S2 物理核心（2026-12-03）
+
+尚未提交。後端 1026 個、前端 3 個測試通過；後端覆蓋率 99%。
+
+### 新增
+
+- `backend/app/sim/`：`simulate()`，L1 質點與 L2 單軌模型；`lap`、`straight`、`corner`、`wind` 四種測試。
+- 校準值 136 筆：`backend/app/db/calibration_seed.py`（清單 `docs/decisions/0003-calibration-values.md`，已同意）。尚未在應用程式啟動時寫入資料庫。
+- `docs/physics.md`：公式、出處、使用的校準鍵、範圍檢驗。最高速範圍比照 F1 已知紀錄定為 340 到 413 km/h。
+- `backend/tests/sim/`：155 個測試。實作後經同意調整兩個測試的條件（`docs/decisions/0004-s2-test-conflicts.md`）。
+- 測試套件 `hypothesis==6.170.27`。
+
+### 變更（契約 v0.3.0）
+
+- `SimRequest` 新增 `fuel_mode`（`race`、`final_lap`），目前只有文件，S3 實作端點。
+- `CarSummary` 新增 `fuel_mass_kg`；`LapResult` 新增 `retirement_risk`；警告代碼新增 `vehicle_damage`、`retired`。
+- 附錄 A.5 新增 `FINAL_LAP_DISTANCE_M`。
+- `shared/fixtures/results/`、`contract.schema.json`、`types.ts` 同步更新。
+- calibration repository 新增 `upsert`。
+
+### 已知限制
+
+- L2 單圈的前胎偏冷，單圈彎中抓地低於定半徑測試。
+- 沒有節溫器；引擎不會燒毀。
+- 坡度、側傾與路面抓地倍率沒有自動測試。
+- `make test` 約 6 分鐘。
+
+## 契約 v0.2.0（2026-12-03）
+
+提交 `64d00c0`。提案見 `docs/decisions/0001-s2-prerequisites.md`。後端 870 個、前端 3 個測試通過。
 
 ### 變更
 

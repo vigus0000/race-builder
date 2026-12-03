@@ -19,6 +19,8 @@ def _strictly_increasing(values: list[float]) -> bool:
 
 class CarSummary(ContractModel):
     total_mass_kg: float
+    # Start fuel, computed by the simulator and included in total_mass_kg.
+    fuel_mass_kg: NonNegative
     cg_height_m: float
     weight_front_frac: Fraction
     peak_power_W: float
@@ -38,6 +40,8 @@ class Warning(ContractModel):
         "ers_depleted",
         "traction_limited",
         "reliability_low",
+        "vehicle_damage",
+        "retired",
     ]
     at_s_m: float | None
     severity: Literal["info", "warn", "critical"]
@@ -101,6 +105,7 @@ class LapResult(_ResultBase):
     tire_temp_max_C: float
     engine_temp_max_C: float
     reliability_index: Fraction
+    retirement_risk: Fraction
     samples: TimeSeries
 
     @model_validator(mode="after")

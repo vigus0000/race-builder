@@ -40,6 +40,7 @@ export interface CarSpec {
 
 export interface CarSummary {
   total_mass_kg: number;
+  fuel_mass_kg: number;
   cg_height_m: number;
   weight_front_frac: number;
   peak_power_W: number;
@@ -126,6 +127,7 @@ export interface LapResult {
   tire_temp_max_C: number;
   engine_temp_max_C: number;
   reliability_index: number;
+  retirement_risk: number;
   samples: TimeSeries;
 }
 
@@ -232,7 +234,7 @@ export interface Track {
 }
 
 export interface Warning {
-  code: "engine_overtemp" | "tire_overtemp" | "tire_cold" | "brake_fade" | "power_derate" | "ers_depleted" | "traction_limited" | "reliability_low";
+  code: "engine_overtemp" | "tire_overtemp" | "tire_cold" | "brake_fade" | "power_derate" | "ers_depleted" | "traction_limited" | "reliability_low" | "vehicle_damage" | "retired";
   at_s_m: number | null;
   severity: "info" | "warn" | "critical";
 }

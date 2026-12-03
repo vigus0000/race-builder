@@ -7,6 +7,7 @@
   "track_slug": null,
   "summary": {
     "total_mass_kg": 900.0,
+    "fuel_mass_kg": 100.0,
     "cg_height_m": 0.3,
     "weight_front_frac": 0.45,
     "peak_power_W": 700000.0,

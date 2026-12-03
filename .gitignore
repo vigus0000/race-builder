@@ -7,3 +7,4 @@ dist/
 backend/data/
 CLAUDE.md
 .claude/
+.hypothesis/

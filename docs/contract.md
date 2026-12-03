@@ -1,7 +1,7 @@
 # contract.md：CarSpec、Track、SimResult 契約
 
-- 版本：v0.2.0，對應 `schema_version = 1`
-- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動已同步到程式
+- 版本：v0.4.0，對應 `schema_version = 1`
+- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動與 v0.3.0 的模擬輸出欄位（`docs/decisions/0002-s2-sim-outputs.md`）已同步到程式
 - 範圍：後端 Pydantic v2 模型、JSON 形狀、驗證規則、雜湊規則、版本與遷移、API 信封
 
 這份文件是 S1 的唯一依據。程式與文件不一致時，以這份文件為準，先改文件再改程式。
@@ -293,6 +293,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `test_type` | enum | `wind`、`straight`、`corner`、`lap` |
 | `fidelity` | enum | `full` 或 `fast`。`full` 用賽道原始取樣，`fast` 降採樣到約 25 m，兩者物理相同 |
 | `track_slug` | string 或 null | `lap` 必填，其餘必須為 null |
+| `fuel_mode` | enum | `race`（預設）或 `final_lap`。起跑燃油量以完賽 300 km 或最後一圈 6.25 km 計算，由模擬器依引擎規格算出 |
 | `params` | object 或 null | 依 `test_type` 而定，見下表 |
 
 `TestParams`：
@@ -325,6 +326,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | 欄位 | 單位 | 說明 |
 | --- | --- | --- |
 | `total_mass_kg` | kg | 含起跑燃油（自動計算）、配重與車手 |
+| `fuel_mass_kg` | kg | 起跑燃油量，不得為負。同一輛車、同一 `fuel_mode` 下四種測試相同，一次測試內不減少 |
 | `cg_height_m` | m | 質心高度 |
 | `weight_front_frac` | 無因次 | 前軸重量比例，0 到 1 |
 | `peak_power_W` | W | 峰值功率（含 ERS 時為合計） |
@@ -377,6 +379,8 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 
 **`lap`**
 
+`lap` 是暖胎一圈之後的計時圈。暖胎圈由暖胎起始溫度開始，輪胎溫度帶入計時圈並在圈內持續變化，首尾不必相同；引擎與煞車溫度、ERS 電量是重複計時圈的穩定值。`lap_time_s`、時間序列與警告只含計時圈（見 `docs/decisions/0005-warmup-lap-composite-track.md`）。
+
 | 欄位 | 單位 | 說明 |
 | --- | --- | --- |
 | `lap_time_s` | s | 圈速，等於 `samples.t_s` 的最後一項 |
@@ -386,6 +390,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `ax_brake_max_g` | g | 最大煞車減速度（正值） |
 | `tire_temp_max_C`、`engine_temp_max_C` | °C | 全圈最高溫 |
 | `reliability_index` | 0 到 1 | 由熱與負荷累積換算的可靠度，1 為最可靠 |
+| `retirement_risk` | 0 到 1 | 退賽風險。可靠度低於受損門檻時，功率與抓地力下降，本值由 0 升到 1；低於退賽門檻時為 1，並發出 `retired`，圈速以最大損壞計算，不應列為有效成績。模擬不擲骰子 |
 | `samples` | TimeSeries | 見 5.3 |
 
 **`straight`**
@@ -487,6 +492,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 
 - **任何會改變數值輸出的程式變更，必須提高 `model_version` 的語意版本。**
 - **校準資料表有任何異動，`model_version` 會自動改變**，舊快取不會被誤用。
+- 目前的唯一鍵沒有包含 `fuel_mode` 與 `TestParams`，S3 建立 `runs` 前需要補上（見 `docs/decisions/0002-s2-sim-outputs.md` 第 5 節）。
 - 風洞、直線與彎道的結果也存入 `runs`，其 `track_id` 使用保留賽道 `__none__`（S3 的 migration 預先插入）。
 
 ### 7.3 `sim_hash`
@@ -502,8 +508,10 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | 只增不減 | 新版本只能新增欄位且必須有預設值，或放寬範圍；不得刪除或改名欄位 |
 | 遷移函式 | 每個版本差距對應一個純函式 `migrate_vN_to_vM(dict) -> dict`，放在 `schemas/migrations.py` |
 | 存檔不改寫 | `car_versions` 為 append-only，舊版資料原樣保留，載入時才遷移 |
-| 版本號 | 文件版本用語意版本（本文 v0.2.0）。`schema_version` 只在欄位結構變動時加 1 |
+| 版本號 | 文件版本用語意版本（本文 v0.4.0）。`schema_version` 只在欄位結構變動時加 1 |
 | 變更流程 | 先在 `docs/decisions/` 寫提案，更新本文件，再改程式與 fixtures，最後跑全部契約測試 |
+
+一次性例外：v0.3.0 在 `CarSummary` 與 `LapResult` 新增沒有預設值的輸出欄位。當時還沒有儲存任何模擬結果，因此不需要遷移（使用者已於 2026-12-03 確認）。
 
 一次性例外：v0.2.0 收窄 `cylinders` 範圍、把前後胎寬合併為 `tires.width_m`，並移除 `weight.fuel_mass_kg`。當時 S2 尚未開始，沒有需要保留的存檔，因此 `schema_version` 維持 1，不寫遷移函式。
 
@@ -581,8 +589,8 @@ Agent 開發計劃書第 4 節的 TypeScript 草案是早期版本，與本文�
 | OQ-8 | 單圈 SimResult 的大小（取樣點數乘上 19 條陣列） | S3 量測回應大小，過大時考慮抽稀或壓縮 | S3、S5 |
 | OQ-9 | 缸數增加使油耗上升。比賽距離是多少，燃油如何決定？ | **已決定：** 比賽距離 300 km，燃油量自動計算，玩家不能設定 | S2 |
 | OQ-10 | `frontal_area_m2` 越小越好，沒有代價 | **已決定：** 暫時維持玩家輸入，之後隨擬真空氣動力設計一起調整 | S2 以後 |
-| OQ-11 | 高轉速以過熱與 `reliability_index` 限制。可靠度過低是否有遊戲後果？ | 超溫降功率直接影響圈速；可靠度後果待定 | S2、S4 |
-| OQ-12 | `wind`、`straight`、`corner` 沒有賽道，起跑燃油量以什麼計算？是否在 `CarSummary` 輸出燃油量？ | 三者用不依賴賽道的參考油耗；新增 `CarSummary.fuel_mass_kg` | S2 |
+| OQ-11 | 高轉速以過熱與 `reliability_index` 限制。可靠度過低是否有遊戲後果？ | **已決定：** 車輛受損，影響速度、抓地力等指標，並有退賽風險。欄位見 `docs/decisions/0002-s2-sim-outputs.md` | S2、S4 |
+| OQ-12 | `wind`、`straight`、`corner` 沒有賽道，起跑燃油量以什麼計算？ | **已決定：** 依引擎規格自動計算，二選一：完賽 300 km 或最後一圈（預設 6.25 km）。欄位同上 | S2 |
 
 ## 12. 契約測試要求
 
@@ -642,6 +650,8 @@ S1 必須讓下列測試全部通過，且之後每個階段都不得讓它們�
 | `ers_depleted` | ERS 電量耗盡 |
 | `traction_limited` | 出彎時牽引力受限 |
 | `reliability_low` | 可靠度低於門檻 |
+| `vehicle_damage` | 車輛受損，功率與抓地力下降（僅 `lap`） |
+| `retired` | 可靠度低於退賽門檻，嚴重度 `critical`（僅 `lap`） |
 
 ### A.4 `drive_state` 代碼
 
@@ -660,4 +670,5 @@ S1 必須讓下列測試全部通過，且之後每個階段都不得讓它們�
 | `REF_SPEED_MPS` | 50.0 m/s | 下壓力與阻力的參考車速 |
 | `V_300KPH_MPS` | 83.333 m/s | 300 km/h |
 | `RACE_DISTANCE_M` | 300000 m | 計算起跑燃油量用的比賽距離，遊戲設定值 |
+| `FINAL_LAP_DISTANCE_M` | 6250 m | `fuel_mode` 為 `final_lap` 時的距離，遊戲設定值 |
 | 空氣密度等環境常數 | 見 `calibration` | 不在契約內，需有出處 |
