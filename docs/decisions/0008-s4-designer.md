@@ -291,5 +291,7 @@ S3 起是 auto mode，但本階段任務要求「先寫測試，全部失敗給�
 | `test_api_design.py::test_a_car_over_budget_can_still_be_estimated` | 現在不能預估 | 刪除，由 `test_api_budget_gate.py` 取代 |
 | `store.test.ts`「a car over budget cannot be saved, but is still estimated」 | 同上 | 改名為「can be neither saved nor estimated」，預估呼叫次數由 1 改為 0。已在暫時檔上驗證通過 |
 
+最後一次 `mingw32-make -k test`：後端 1295 個通過（覆蓋率 99%），前端 141 個通過。
+
 瀏覽器實測（真的後端、暫存資料庫、無頭 Edge）：手動與匯入超出預算時預估表消失並顯示「無法測試」；超出預算可以匯出；回到預算內恢復預估；不是車輛設定檔的 JSON 被拒絕；直接呼叫模擬與預估回 422。
 

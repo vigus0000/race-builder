@@ -1,4 +1,4 @@
-/** The requests the designer sends. Errors follow docs/contract.md section 9.2. */
+/** The requests the designer and the replay send. Errors follow docs/contract.md section 9.2. */
 import type {
   Car,
   CarSpec,
@@ -9,6 +9,9 @@ import type {
   EstimateResult,
   Part,
   Player,
+  SimRequest,
+  SimResponse,
+  Track,
   TrackSummary,
 } from "./types";
 
@@ -55,6 +58,7 @@ export function createApi(fetchFn: Fetch = (url, init) => fetch(url, init)) {
     parts: () => send<Part[]>("/api/parts"),
     design: () => send<DesignSetup>("/api/design"),
     tracks: () => send<TrackSummary[]>("/api/tracks"),
+    track: (slug: string) => send<Track>(`/api/tracks/${encodeURIComponent(slug)}`),
     createPlayer: (name: string) => send<Player>("/api/players", null, { name }),
     listCars: (playerId: number) => send<Car[]>("/api/cars", playerId),
     createCar: (playerId: number, name: string) => send<Car>("/api/cars", playerId, { name }),
@@ -64,6 +68,8 @@ export function createApi(fetchFn: Fetch = (url, init) => fetch(url, init)) {
       send<CarVersion>(`/api/cars/${carId}/versions`, playerId, spec),
     estimate: (playerId: number | null, request: EstimateRequest) =>
       send<EstimateResult>("/api/estimate", playerId, request),
+    simulate: (playerId: number | null, request: SimRequest) =>
+      send<SimResponse>("/api/simulate", playerId, request),
   };
 }
 

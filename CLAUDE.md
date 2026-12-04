@@ -27,7 +27,7 @@ F1 非正常賽車設計模擬遊戲（網頁）。玩家自行設計賽車（�
 ## 技術
 
 - 後端：Python 3.11+、FastAPI、Pydantic v2、標準庫 `sqlite3`；測試 pytest、pytest-cov。
-- 前端：Vite、TypeScript、Preact、Three.js（尚未安裝，S4 不做 3D 與動畫）；測試 Vitest、@testing-library/preact。
+- 前端：Vite、TypeScript、Preact、Three.js（尚未安裝；S5 的回放用 Canvas 2D，沒有 3D）；測試 Vitest、@testing-library/preact。
 
 ## 目錄結構
 
@@ -86,8 +86,9 @@ frontend/
     main.tsx               進入點
     App.tsx                首頁
     api/types.ts           產生檔
-    api/client.ts          設計器用的請求與 ApiFailure
+    api/client.ts          設計器與回放用的請求與 ApiFailure
     designer/              設計器邏輯，不依賴 DOM（見「設計器」一節）
+    playback/              單圈回放與圖表（見「回放」一節）
     ui/                    Preact 元件與樣式
   tests/
 ```
@@ -178,6 +179,8 @@ cd ..
   - 不做登入機制（使用者 2026-12-04 決定）。匯出是把畫面上目前的設定存成 JSON，匯入直接載入、不擋預算。
   - 超出預算不能測試（含即時預估），也不能存檔。
   - 齒比不開放調整。
+- **S5 快轉動畫與圖表：完成。** 見 `docs/decisions/0009-s5-playback.md`，待核驗事項在該檔第 11 節。契約與後端沒有改動。
+  - S5 起「寫測試並確認失敗」之後直接實作，不停下來等同意（使用者 2026-12-04 同意）；改既有測試、校準值與提交仍要先問。
 
 ## 設計器（`frontend/src/designer/`）
 
@@ -195,6 +198,26 @@ cd ..
 
 - `player_id` 存在 `localStorage` 的 `racebuilder.player_id`。
 - 首頁只能有一個 `role="status"`（後端狀態），錯誤訊息用 `role="alert"`。
+
+## 回放（`frontend/src/playback/`）
+
+只讀 `SimResult` 與 `Track`，不重算物理。畫面在 `ui/Replay.tsx`、`ui/Charts.tsx`、`ui/Drawing.tsx`。做法見 `docs/decisions/0009-s5-playback.md`。
+
+| 模組 | 內容 |
+| --- | --- |
+| `stateAt.ts` | `stateAt(result, t)`：位置、速度、溫度線性內插；檔位、踏板、`drive_state` 沿用路段起點 |
+| `track.ts` | 距離轉俯視座標；車的畫面位置一律由此查出 |
+| `player.ts` | 播放時鐘與 `requestAnimationFrame` 驅動；只管時間 |
+| `scene.ts`、`chart.ts` | 回傳繪圖指令（`commands.ts`），測試只看指令 |
+| `render.ts` | 唯一碰 Canvas 的地方 |
+| `compare.ts` | 200 m 滑動視窗中時間差最大的路段 |
+| `replay.ts` | 取賽道、跑 `full` 單圈、挑幽靈車（設計與畫面不同的最新已存版本，塗裝不算） |
+| `series.ts`、`theme.ts`、`labels.ts` | 取樣查值、顏色、中文名稱 |
+
+- 狀態顏色依契約 A.4，另以文字標出狀態名稱。
+- 回放與預估同一條賽道；超出預算不能跑。
+- 量版面寬度的 `useWidth` 要放在「有畫布時才掛載」的元件裡。
+- jsdom 沒有 Canvas：畫面測試要把 `getContext` 換掉；假的 `cancelAnimationFrame` 只能取消指定的畫格。
 
 ## 物理核心（`backend/app/sim/`）
 

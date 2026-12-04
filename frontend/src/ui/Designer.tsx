@@ -1,22 +1,15 @@
-/** The car designer: module panels on the left, results on the right. */
+/** The car designer: module panels on the left, results on the right, and the
+ * replay of a lap below them.
+ */
 import { useEffect, useState } from "preact/hooks";
 
 import { createApi } from "../api/client";
-import { createStore, type Store } from "../designer/store";
+import { createStore } from "../designer/store";
 import { Panels } from "./Controls";
+import { Replay } from "./Replay";
 import { FailureNote, Sidebar } from "./Sidebar";
+import { useStore } from "./useStore";
 import "./designer.css";
-
-function useStore(store: Store) {
-  const [state, setState] = useState(store.getState);
-  useEffect(() => {
-    const leave = store.subscribe(() => setState(store.getState()));
-    // It may have changed between the first render and this effect.
-    setState(store.getState());
-    return leave;
-  }, [store]);
-  return state;
-}
 
 export function Designer() {
   const [store] = useState(() => createStore({ api: createApi(), storage: localStorage }));
@@ -32,14 +25,17 @@ export function Designer() {
   }
   if (!state.car) return <p>設計器載入中…</p>;
   return (
-    <div class="designer">
-      <Panels
-        modules={state.modules}
-        car={state.car}
-        invalid={state.quote.invalid}
-        onChange={store.setValue}
-      />
-      <Sidebar state={state} store={store} />
-    </div>
+    <>
+      <div class="designer">
+        <Panels
+          modules={state.modules}
+          car={state.car}
+          invalid={state.quote.invalid}
+          onChange={store.setValue}
+        />
+        <Sidebar state={state} store={store} />
+      </div>
+      <Replay state={state} />
+    </>
   );
 }

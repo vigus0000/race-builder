@@ -78,7 +78,7 @@ const INITIAL: State = {
   canSave: false,
 };
 
-function asFailure(error: unknown): Failure {
+export function asFailure(error: unknown): Failure {
   if (error instanceof ApiFailure) return error;
   return { message: error instanceof Error ? error.message : String(error), details: [] };
 }

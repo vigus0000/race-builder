@@ -1,0 +1,167 @@
+/** The track seen from above with the cars on it, as drawing commands. */
+import type { Track } from "../api/types";
+import type { Command, Point } from "./commands";
+import { DRIVE_STATES } from "./labels";
+import { indexAtOrBefore, interpolate } from "./series";
+import { type SampledResult, stateAt } from "./stateAt";
+import type { Theme } from "./theme";
+import { positionAt } from "./track";
+
+/** How much of the recent past a car leaves behind it, in simulated time. */
+export const TRAIL_S = 3;
+
+const PADDING = 24;
+const TRACK_WIDTH = 10;
+const START_HALF_PX = 9;
+const CAR_RADIUS = 7;
+const GHOST_RADIUS = 9;
+
+type Project = (x_m: number, y_m: number) => Point;
+
+/** The whole track in the view, in the middle, shape kept, y pointing up. */
+export function fitTrack(track: Track, width: number, height: number, padding: number): Project {
+  const minX = Math.min(...track.x_m);
+  const minY = Math.min(...track.y_m);
+  const spanX = Math.max(...track.x_m) - minX || 1;
+  const spanY = Math.max(...track.y_m) - minY || 1;
+  const scale = Math.min((width - 2 * padding) / spanX, (height - 2 * padding) / spanY);
+  const left = (width - spanX * scale) / 2;
+  const bottom = (height - spanY * scale) / 2;
+  return (x_m, y_m) => [left + (x_m - minX) * scale, height - bottom - (y_m - minY) * scale];
+}
+
+interface Run {
+  state: number;
+  points: Point[];
+}
+
+/** The last TRAIL_S of a car up to t_s, one run per stretch in the same state. */
+function trail(result: SampledResult, t_s: number, place: (s_m: number) => Point): Run[] {
+  const { t_s: times, s_m, drive_state } = result.samples;
+  const from = Math.max(times[0], t_s - TRAIL_S);
+  const to = Math.min(times[times.length - 1], t_s);
+  const runs: Run[] = [];
+  for (let i = indexAtOrBefore(times, from); i + 1 < times.length && times[i] < to; i++) {
+    const start = Math.max(from, times[i]);
+    const end = Math.min(to, times[i + 1]);
+    if (end <= start) continue;
+    let run = runs[runs.length - 1];
+    if (!run || run.state !== drive_state[i]) {
+      run = { state: drive_state[i], points: [place(interpolate(times, s_m, start))] };
+      runs.push(run);
+    }
+    run.points.push(place(interpolate(times, s_m, end)));
+  }
+  return runs;
+}
+
+export interface SceneInput {
+  track: Track;
+  width: number;
+  height: number;
+  padding?: number;
+  t_s: number;
+  car: SampledResult;
+  ghost?: SampledResult | null;
+  theme: Theme;
+}
+
+export function trackScene(input: SceneInput): Command[] {
+  const { track, width, height, padding = PADDING, t_s, car, ghost, theme } = input;
+  const project = fitTrack(track, width, height, padding);
+  const place = (s_m: number): Point => {
+    const { x_m, y_m } = positionAt(track, s_m);
+    return project(x_m, y_m);
+  };
+
+  const outline = track.x_m.map((x, i) => project(x, track.y_m[i]));
+  const [first, second] = outline;
+  const length = Math.hypot(second[0] - first[0], second[1] - first[1]) || 1;
+  const across: Point = [
+    (-(second[1] - first[1]) / length) * START_HALF_PX,
+    ((second[0] - first[0]) / length) * START_HALF_PX,
+  ];
+  const commands: Command[] = [
+    {
+      kind: "path",
+      role: "track",
+      points: outline,
+      closed: track.closed,
+      stroke: theme.track,
+      width: TRACK_WIDTH,
+    },
+    {
+      kind: "path",
+      role: "start",
+      points: [
+        [first[0] - across[0], first[1] - across[1]],
+        [first[0] + across[0], first[1] + across[1]],
+      ],
+      stroke: theme.text,
+      width: 2,
+    },
+  ];
+
+  if (ghost) {
+    const points = trail(ghost, t_s, place).flatMap((run, i) =>
+      i === 0 ? run.points : run.points.slice(1),
+    );
+    if (points.length > 0) {
+      commands.push({
+        kind: "path",
+        role: "ghost-trail",
+        points,
+        stroke: theme.ghost,
+        width: 2,
+        alpha: 0.6,
+      });
+    }
+    const [x, y] = place(stateAt(ghost, t_s).s_m);
+    commands.push({
+      kind: "circle",
+      role: "ghost",
+      x,
+      y,
+      r: GHOST_RADIUS,
+      fill: null,
+      stroke: theme.ghost,
+      width: 2.5,
+    });
+  }
+
+  for (const run of trail(car, t_s, place)) {
+    commands.push({
+      kind: "path",
+      role: "trail",
+      points: run.points,
+      stroke: theme.states[run.state],
+      width: 4,
+    });
+  }
+  const moment = stateAt(car, t_s);
+  const [x, y] = place(moment.s_m);
+  commands.push(
+    {
+      kind: "circle",
+      role: "car",
+      x,
+      y,
+      r: CAR_RADIUS,
+      fill: theme.states[moment.drive_state],
+      stroke: theme.surface,
+      width: 2,
+    },
+    {
+      // The state in words: red and green alone do not tell every reader apart.
+      kind: "text",
+      role: "car-label",
+      x: x + (x < width - 48 ? 11 : -11),
+      y: y - 9,
+      text: DRIVE_STATES[moment.drive_state],
+      fill: theme.text,
+      align: x < width - 48 ? "left" : "right",
+      baseline: "bottom",
+    },
+  );
+  return commands;
+}
