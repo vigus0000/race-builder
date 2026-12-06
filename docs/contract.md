@@ -1,7 +1,7 @@
 # contract.md：CarSpec、Track、SimResult 契約
 
-- 版本：v0.6.0，對應 `schema_version = 1`
-- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動與 v0.3.0 的模擬輸出欄位（`docs/decisions/0002-s2-sim-outputs.md`）已同步到程式。v0.5.0 的模擬 API 見 `docs/decisions/0006-s3-api.md` 與 `0007-s3-review.md`。v0.6.0 的零件目錄、預算、匯出匯入見 `0008-s4-designer.md`
+- 版本：v0.7.0，對應 `schema_version = 1`
+- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動與 v0.3.0 的模擬輸出欄位（`docs/decisions/0002-s2-sim-outputs.md`）已同步到程式。v0.5.0 的模擬 API 見 `docs/decisions/0006-s3-api.md` 與 `0007-s3-review.md`。v0.6.0 的零件目錄、預算、匯出匯入見 `0008-s4-designer.md`。v0.7.0 的可靠度見 `0010-reliability-tyre-wear.md`（輪胎損耗尚未納入）
 - 範圍：後端 Pydantic v2 模型、JSON 形狀、驗證規則、雜湊規則、版本與遷移、API 信封
 
 這份文件是 S1 的唯一依據。程式與文件不一致時，以這份文件為準，先改文件再改程式。
@@ -393,8 +393,9 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `ay_max_g` | g | 最大側向加速度 |
 | `ax_brake_max_g` | g | 最大煞車減速度（正值） |
 | `tire_temp_max_C`、`engine_temp_max_C` | °C | 全圈最高溫 |
-| `reliability_index` | 0 到 1 | 由熱與負荷累積換算的可靠度，1 為最可靠 |
-| `retirement_risk` | 0 到 1 | 退賽風險。可靠度低於受損門檻時，功率與抓地力下降，本值由 0 升到 1；低於退賽門檻時為 1，並發出 `retired`，圈速以最大損壞計算，不應列為有效成績。模擬不擲骰子 |
+| `reliability_index` | 0 到 1 | 跑完 300 km 比賽的機率：各部件完好機率的乘積，1 為最可靠。本圈退賽時為 0。目前的部件是引擎熱與引擎機械 |
+| `retirement_risk` | 0 到 1 | **本圈受損程度**。引擎溫度或活塞速度的圈內最大值超過極限時大於 0，功率隨之下降（抓地力不受影響）；超過極限甚多時為 1，並發出 `retired`，圈速以最大損壞計算，不應列為有效成績。模擬不擲骰子 |
+| `reliability_parts` | object | 各部件整場比賽完好的機率，0 到 1：`engine_thermal`（引擎熱）、`engine_mechanical`（引擎機械） |
 | `samples` | TimeSeries | 見 5.3 |
 
 **`straight`**
@@ -543,8 +544,10 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | 只增不減 | 新版本只能新增欄位且必須有預設值，或放寬範圍；不得刪除或改名欄位 |
 | 遷移函式 | 每個版本差距對應一個純函式 `migrate_vN_to_vM(dict) -> dict`，放在 `schemas/migrations.py` |
 | 存檔不改寫 | `car_versions` 為 append-only，舊版資料原樣保留，載入時才遷移 |
-| 版本號 | 文件版本用語意版本（本文 v0.6.0）。`schema_version` 只在欄位結構變動時加 1 |
+| 版本號 | 文件版本用語意版本（本文 v0.7.0）。`schema_version` 只在欄位結構變動時加 1 |
 | 變更流程 | 先在 `docs/decisions/` 寫提案，更新本文件，再改程式與 fixtures，最後跑全部契約測試 |
+
+一次性例外：v0.7.0 在 `LapResult` 新增沒有預設值的 `reliability_parts`。`runs` 只是可重算的快取，不遷移：舊紀錄不會再被快取命中（`model_version` 已改），直接讀取時回 `not_found`。
 
 一次性例外：v0.3.0 在 `CarSummary` 與 `LapResult` 新增沒有預設值的輸出欄位。當時還沒有儲存任何模擬結果，因此不需要遷移（使用者已於 2026-12-03 確認）。
 
@@ -624,7 +627,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | --- | --- |
 | `GET /api/tracks` | `TrackSummary[]`：`slug`、`name`、`source`、`downforce_class`、`closed`、`length_m`。不含 `__none__` |
 | `GET /api/tracks/{slug}` | `Track`。不存在或 `__none__` 回 `not_found` |
-| `GET /api/runs/{id}` | `RunRecord`：`run_id`、`result`。不檢查玩家；`result` 不含完整車輛規格 |
+| `GET /api/runs/{id}` | `RunRecord`：`run_id`、`result`。不檢查玩家；`result` 不含完整車輛規格。以舊版契約存下、欄位不符的結果回 `not_found` |
 | `GET /api/parts` | `Part[]`：`key`、`min_value`、`max_value`、`cost`（9.3），依 `key` 排序 |
 | `GET /api/design` | `DesignSetup`：`budget_limit`（預算上限）、`default_car`（範例車，設計器的起點） |
 
@@ -727,16 +730,16 @@ S1 必須讓下列測試全部通過，且之後每個階段都不得讓它們�
 
 | 代碼 | 意義 |
 | --- | --- |
-| `engine_overtemp` | 引擎超溫 |
+| `engine_overtemp` | 引擎超溫；超過引擎溫度極限時嚴重度為 `critical` |
 | `tire_overtemp` | 輪胎過熱 |
 | `tire_cold` | 輪胎溫度過低，抓地力下降 |
 | `brake_fade` | 煞車熱衰退 |
 | `power_derate` | 因超溫而降功率 |
 | `ers_depleted` | ERS 電量耗盡 |
 | `traction_limited` | 出彎時牽引力受限 |
-| `reliability_low` | 可靠度低於門檻 |
-| `vehicle_damage` | 車輛受損，功率與抓地力下降（僅 `lap`） |
-| `retired` | 可靠度低於退賽門檻，嚴重度 `critical`（僅 `lap`） |
+| `reliability_low` | 完賽機率低於警告門檻 |
+| `vehicle_damage` | 車輛本圈受損，功率下降（僅 `lap`） |
+| `retired` | 本圈退賽（受損程度為 1），嚴重度 `critical`（僅 `lap`） |
 | `not_converged` | 熱迭代用完次數上限仍未收斂，結果僅供參考。嚴重度 `warn`，`at_s_m` 為 null，一個結果最多一筆（僅 `lap`） |
 
 ### A.4 `drive_state` 代碼

@@ -9,7 +9,7 @@ class Condition(NamedTuple):
     curvature_1pm: float = 0.0
     bank_rad: float = 0.0
     grade: float = 0.0
-    grip: float = 1.0  # road friction scale times damage
+    grip: float = 1.0  # road friction scale
     tyre_temp_front_C: float = 0.0
     tyre_temp_rear_C: float = 0.0
     engine_temp_C: float = 0.0

@@ -1,5 +1,6 @@
 """simulate(): the entry point of the physics core."""
 
+import math
 from dataclasses import dataclass
 
 from app.schemas.car import CarSpec
@@ -8,6 +9,7 @@ from app.schemas.result import (
     CarSummary,
     CornerResult,
     LapResult,
+    ReliabilityParts,
     StraightResult,
     Warning,
     WindResult,
@@ -26,13 +28,10 @@ from app.sim.lap import Lap, run_lap
 from app.sim.maneuvers import run_corner, run_straight
 from app.sim.path import Path, coarse_path, full_path
 from app.sim.pointmass import PointMass, PointMassModel
-from app.sim.reliability import DamageEffects, damage_effects, reliability_index
+from app.sim.reliability import INTACT, excess, lap_damage, mean_hazard
 from app.sim.samples import Recorder
 from app.sim.singletrack import SingleTrack
 from app.sim.vehicle import Vehicle
-
-_INTACT = DamageEffects(1.0, 1.0, 0.0, False)
-
 
 @dataclass(frozen=True)
 class LapTest:
@@ -140,6 +139,54 @@ def _record_lap(vehicle: Vehicle, path: Path, lap: Lap) -> Recorder:
     return recorder
 
 
+def _wear(vehicle: Vehicle, unit, lap: Lap) -> tuple[dict[str, float], float]:
+    """The chance that each part lasts a race of laps like this one, and how far
+    past its limit the worst part got.
+    """
+    c = vehicle.calibration.value
+    durations = [b - a for a, b in zip(lap.times, lap.times[1:])]
+    nodes = lap.temperatures.engine
+    pistons = [
+        mean_piston_speed_mps(
+            unit.displacement_m3,
+            unit.cylinders,
+            state.rpm,
+            c("engine.bore_stroke_ratio"),
+        )
+        for state in lap.states
+    ]
+    measured = (
+        (
+            "engine_thermal",
+            [(a + b) / 2 for a, b in zip(nodes, nodes[1:])],
+            max(nodes),
+            c("reliability.engine_temp_threshold_C"),
+            c("reliability.engine_temp_limit_C"),
+        ),
+        (
+            "engine_mechanical",
+            pistons,
+            max(pistons),
+            c("reliability.piston_speed_threshold_mps"),
+            c("reliability.piston_speed_limit_mps"),
+        ),
+    )
+    parts, peak = {}, -math.inf
+    for name, values, highest, threshold, limit in measured:
+        parts[name] = math.exp(
+            -mean_hazard(
+                values,
+                durations,
+                threshold,
+                limit,
+                sharpness=c("reliability.hazard_sharpness"),
+                failure_at_limit=c("reliability.failure_at_limit"),
+            )
+        )
+        peak = max(peak, excess(highest, threshold, limit))
+    return parts, peak
+
+
 def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
     track = test.track
     if not track.closed:
@@ -151,23 +198,14 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
         path = coarse_path(track, FAST_SEGMENT_M, FAST_CURVATURE_TOLERANCE_1PM)
     else:
         path = full_path(track)
-    lap = run_lap(vehicle, model, path, _INTACT)
-    piston_speed = mean_piston_speed_mps(
-        unit.displacement_m3,
-        unit.cylinders,
-        unit.max_rpm,
-        c("engine.bore_stroke_ratio"),
-    )
-    reliability = reliability_index(
-        piston_speed, max(lap.temperatures.engine), vehicle.calibration
-    )
-    damage = damage_effects(
-        reliability,
-        damage_below=c("reliability.damage_below"),
-        retire_below=c("reliability.retire_below"),
+    lap = run_lap(vehicle, model, path, INTACT)
+    parts, peak = _wear(vehicle, unit, lap)
+    damage = lap_damage(
+        peak,
+        damage_span=c("reliability.damage_span"),
         min_power_factor=c("reliability.min_power_factor"),
-        min_grip_factor=c("reliability.min_grip_factor"),
     )
+    reliability = 0.0 if damage.retired else math.prod(parts.values())
     converged = lap.converged
     if damage.retirement_risk > 0:
         lap = run_lap(vehicle, model, path, damage)
@@ -176,8 +214,9 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
     recorder = _record_lap(vehicle, path, lap)
     samples = recorder.series()
     warnings = recorder.warnings()
-    if damage.retirement_risk > 0:
+    if reliability < c("reliability.low_below"):
         warnings.append(Warning(code="reliability_low", at_s_m=None, severity="warn"))
+    if damage.retirement_risk > 0:
         warnings.append(Warning(code="vehicle_damage", at_s_m=None, severity="warn"))
     if damage.retired:
         warnings.append(Warning(code="retired", at_s_m=None, severity="critical"))
@@ -199,6 +238,7 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
         engine_temp_max_C=max(samples.engine_temp_C),
         reliability_index=reliability,
         retirement_risk=damage.retirement_risk,
+        reliability_parts=ReliabilityParts(**parts),
         samples=samples,
     )
 

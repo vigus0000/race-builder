@@ -63,7 +63,7 @@ def _conditions(
             curvature_1pm=path.curvature_1pm[i],
             bank_rad=path.bank_rad[i],
             grade=path.grade[i],
-            grip=path.friction_scale[i] * damage.grip_factor,
+            grip=path.friction_scale[i],
             tyre_temp_front_C=temps.tyre_front[i],
             tyre_temp_rear_C=temps.tyre_rear[i],
             engine_temp_C=temps.engine[i],
@@ -120,10 +120,28 @@ def _tyres_over_lap(
     return front, rear
 
 
+def _middle_states(
+    model, speeds: list[float], conditions: list[Condition], ds: list[float]
+) -> list[State]:
+    """What the car does half way along each segment."""
+    return [
+        model.state((a + b) / 2, (b * b - a * a) / (2 * length), condition)
+        for a, b, length, condition in zip(speeds, speeds[1:], ds, conditions)
+    ]
+
+
 def _repeating(
-    vehicle: Vehicle, speeds: list[float], durations: list[float], states: list[State]
+    vehicle: Vehicle,
+    speeds: list[float],
+    durations: list[float],
+    states: list[State],
+    middle_states: list[State],
 ) -> tuple[list[float], list[float], list[float]]:
-    """Engine, front disc and rear disc temperatures of a lap that repeats."""
+    """Engine, front disc and rear disc temperatures of a lap that repeats.
+
+    The engine heat is taken half way along each segment: at its start the car
+    is slower than on average while accelerating, which a long segment shows.
+    """
     middle = _middle_speeds(speeds)
     disc = [vehicle.disc_conductance_WpK(v) for v in middle]
     discs = [vehicle.disc_heats_W(state, v) for state, v in zip(states, middle)]
@@ -135,7 +153,7 @@ def _repeating(
 
     return (
         solve(
-            [vehicle.engine_heat_W(state) for state in states],
+            [vehicle.engine_heat_W(state) for state in middle_states],
             [vehicle.engine_conductance_WpK(v) for v in middle],
             vehicle.engine_capacity_JpK,
         ),
@@ -202,13 +220,18 @@ def run_lap(vehicle: Vehicle, model, path: Path, damage: DamageEffects) -> Lap:
         new_warm_up = _tyres_over_lap(vehicle, speeds, durations, states, tyre_start)
 
         # The timed lap, starting where the warm-up lap ends.
-        speeds, times, durations, states = _drive(
-            model, _conditions(path, damage, temps, ers), path.ds_m
-        )
+        conditions = _conditions(path, damage, temps, ers)
+        speeds, times, durations, states = _drive(model, conditions, path.ds_m)
         carried = (new_warm_up[0][-1], new_warm_up[1][-1])
         new = Temperatures(
             *_tyres_over_lap(vehicle, speeds, durations, states, carried),
-            *_repeating(vehicle, speeds, durations, states),
+            *_repeating(
+                vehicle,
+                speeds,
+                durations,
+                states,
+                _middle_states(model, speeds, conditions, path.ds_m),
+            ),
         )
         fractions, soc, limited = _battery(vehicle, durations, states)
 

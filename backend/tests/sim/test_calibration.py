@@ -64,8 +64,8 @@ def test_an_empty_calibration_cannot_simulate():
     [
         "environment.air_density_kgpm3",
         "engine.temp_limit_C",
-        "reliability.damage_below",
-        "reliability.retire_below",
+        "reliability.damage_span",
+        "reliability.engine_temp_limit_C",
     ],
 )
 def test_there_is_no_fallback_for_a_missing_value(key):

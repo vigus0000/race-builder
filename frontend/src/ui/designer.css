@@ -19,6 +19,23 @@ body {
   align-items: start;
 }
 
+.workbench {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.color {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: 4rem minmax(0, 8rem);
+  align-items: center;
+}
+
+.color .invalid {
+  grid-column: 1 / -1;
+}
+
 .panels {
   display: grid;
   gap: 1rem;

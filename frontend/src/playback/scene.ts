@@ -5,13 +5,20 @@ import { DRIVE_STATES } from "./labels";
 import { indexAtOrBefore, interpolate } from "./series";
 import { type SampledResult, stateAt } from "./stateAt";
 import type { Theme } from "./theme";
-import { positionAt } from "./track";
+import { positionAt, trackLength } from "./track";
 
 /** How much of the recent past a car leaves behind it, in simulated time. */
 export const TRAIL_S = 3;
 
+/** How many metres across the view is while the camera follows the car. */
+export const FOLLOW_SPAN_M = 200;
+
 const PADDING = 24;
 const TRACK_WIDTH = 10;
+/** The road when following: a drawn width, since the track data holds none. */
+const FOLLOW_TRACK_M = 12;
+/** Lines across the road when following: on a straight nothing else moves. */
+const MARK_EVERY_M = 50;
 const START_HALF_PX = 9;
 const CAR_RADIUS = 7;
 const GHOST_RADIUS = 9;
@@ -33,6 +40,30 @@ export function fitTrack(track: Track, width: number, height: number, padding: n
 interface Run {
   state: number;
   points: Point[];
+}
+
+function marks(track: Track, project: Project, half: number, stroke: string): Command[] {
+  const out: Command[] = [];
+  for (let s_m = MARK_EVERY_M; s_m < trackLength(track); s_m += MARK_EVERY_M) {
+    const here = positionAt(track, s_m);
+    const next = positionAt(track, s_m + 1);
+    const [x, y] = project(here.x_m, here.y_m);
+    const [x1, y1] = project(next.x_m, next.y_m);
+    const length = Math.hypot(x1 - x, y1 - y) || 1;
+    const dx = (-(y1 - y) / length) * half;
+    const dy = ((x1 - x) / length) * half;
+    out.push({
+      kind: "path",
+      role: "mark",
+      points: [
+        [x - dx, y - dy],
+        [x + dx, y + dy],
+      ],
+      stroke,
+      width: 2,
+    });
+  }
+  return out;
 }
 
 /** The last TRAIL_S of a car up to t_s, one run per stretch in the same state. */
@@ -63,23 +94,37 @@ export interface SceneInput {
   t_s: number;
   car: SampledResult;
   ghost?: SampledResult | null;
+  /** Keep the car in the middle and show FOLLOW_SPAN_M across. */
+  follow?: boolean;
   theme: Theme;
 }
 
+/** The surroundings of a point, that point in the middle, y pointing up. */
+function around(x_m: number, y_m: number, width: number, height: number): Project {
+  const scale = width / FOLLOW_SPAN_M;
+  return (x, y) => [width / 2 + (x - x_m) * scale, height / 2 - (y - y_m) * scale];
+}
+
 export function trackScene(input: SceneInput): Command[] {
-  const { track, width, height, padding = PADDING, t_s, car, ghost, theme } = input;
-  const project = fitTrack(track, width, height, padding);
+  const { track, width, height, padding = PADDING, t_s, car, ghost, follow, theme } = input;
+  const moment = stateAt(car, t_s);
+  const centre = positionAt(track, moment.s_m);
+  const project = follow
+    ? around(centre.x_m, centre.y_m, width, height)
+    : fitTrack(track, width, height, padding);
   const place = (s_m: number): Point => {
     const { x_m, y_m } = positionAt(track, s_m);
     return project(x_m, y_m);
   };
+  const road = follow ? (FOLLOW_TRACK_M * width) / FOLLOW_SPAN_M : TRACK_WIDTH;
+  const startHalf = follow ? road * 0.9 : START_HALF_PX;
 
   const outline = track.x_m.map((x, i) => project(x, track.y_m[i]));
   const [first, second] = outline;
   const length = Math.hypot(second[0] - first[0], second[1] - first[1]) || 1;
   const across: Point = [
-    (-(second[1] - first[1]) / length) * START_HALF_PX,
-    ((second[0] - first[0]) / length) * START_HALF_PX,
+    (-(second[1] - first[1]) / length) * startHalf,
+    ((second[0] - first[0]) / length) * startHalf,
   ];
   const commands: Command[] = [
     {
@@ -88,7 +133,7 @@ export function trackScene(input: SceneInput): Command[] {
       points: outline,
       closed: track.closed,
       stroke: theme.track,
-      width: TRACK_WIDTH,
+      width: road,
     },
     {
       kind: "path",
@@ -101,6 +146,8 @@ export function trackScene(input: SceneInput): Command[] {
       width: 2,
     },
   ];
+
+  if (follow) commands.push(...marks(track, project, road / 2, theme.surface));
 
   if (ghost) {
     const points = trail(ghost, t_s, place).flatMap((run, i) =>
@@ -138,8 +185,8 @@ export function trackScene(input: SceneInput): Command[] {
       width: 4,
     });
   }
-  const moment = stateAt(car, t_s);
-  const [x, y] = place(moment.s_m);
+  // Following, the car is the middle itself, not a rounding away from it.
+  const [x, y] = follow ? [width / 2, height / 2] : place(moment.s_m);
   commands.push(
     {
       kind: "circle",

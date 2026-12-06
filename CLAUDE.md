@@ -27,7 +27,7 @@ F1 非正常賽車設計模擬遊戲（網頁）。玩家自行設計賽車（�
 ## 技術
 
 - 後端：Python 3.11+、FastAPI、Pydantic v2、標準庫 `sqlite3`；測試 pytest、pytest-cov。
-- 前端：Vite、TypeScript、Preact、Three.js（尚未安裝；S5 的回放用 Canvas 2D，沒有 3D）；測試 Vitest、@testing-library/preact。
+- 前端：Vite、TypeScript、Preact、Three.js（只在 `render3d/` 使用，有 WebGL 時才動態載入；回放用 Canvas 2D）；測試 Vitest、@testing-library/preact。
 
 ## 目錄結構
 
@@ -89,6 +89,7 @@ frontend/
     api/client.ts          設計器與回放用的請求與 ApiFailure
     designer/              設計器邏輯，不依賴 DOM（見「設計器」一節）
     playback/              單圈回放與圖表（見「回放」一節）
+    render3d/              3D 車體與塗裝（見「3D 車體」一節）
     ui/                    Preact 元件與樣式
   tests/
 ```
@@ -181,10 +182,18 @@ cd ..
   - 齒比不開放調整。
 - **S5 快轉動畫與圖表：完成。** 見 `docs/decisions/0009-s5-playback.md`，待核驗事項在該檔第 11 節。契約與後端沒有改動。
   - S5 起「寫測試並確認失敗」之後直接實作，不停下來等同意（使用者 2026-12-04 同意）；改既有測試、校準值與提交仍要先問。
+- **S6 3D 車體與外觀：完成。** 見 `docs/decisions/0011-s6-3d-livery.md`，待核驗事項在該檔第 9 節。契約與後端沒有改動。
+- **契約 v0.7.0：引擎可靠度分部件計算：已實作。** 見 `docs/decisions/0010-reliability-tyre-wear.md` 第 12 節。`MODEL_SEMVER` 0.4.0。
+  - `make test` 還不是綠燈：`sim/test_lap_convergence.py` 有 8 個案例用舊的 `DamageEffects` 與版本字串，等使用者同意才改（第 12.1 節）。
+  - `reliability_index` 是完賽機率（各部件相乘），`retirement_risk` 是本圈受損程度。煞車與變速箱不列部件。
+  - 驗收條件在 `backend/tests/sim/test_reliability_acceptance.py`：一般設計要可靠，只有極端設計退賽。
+- **待同意（尚未實作）：**
+  - 輪胎磨耗（影響抓地力與圈速，一場 1 到 3 停）：0010 第 13 節。
+  - 回放鎖定一倍速：要改 S5 的測試（0011 第 6 節）。
 
 ## 設計器（`frontend/src/designer/`）
 
-畫面（`ui/`）只讀 store 的狀態；控制項、範圍、選項與花費只由 `/api/parts` 決定，中文名稱與級距在 `labels.ts`。
+畫面（`ui/`）只讀 store 的狀態；控制項、範圍、選項與花費只由 `/api/parts` 決定，中文名稱與級距在 `labels.ts`。例外：外觀塗裝的兩個顏色與車號用 `ui/Livery.tsx` 的專用欄位（圖案仍由目錄決定）。
 
 | 模組 | 內容 |
 | --- | --- |
@@ -216,8 +225,25 @@ cd ..
 
 - 狀態顏色依契約 A.4，另以文字標出狀態名稱。
 - 回放與預估同一條賽道；超出預算不能跑。
+- 「跟車」鏡頭（`trackScene` 的 `follow`）：本車在中央、畫面寬 `FOLLOW_SPAN_M`、北方朝上。
 - 量版面寬度的 `useWidth` 要放在「有畫布時才掛載」的元件裡。
 - jsdom 沒有 Canvas：畫面測試要把 `getContext` 換掉；假的 `cancelAnimationFrame` 只能取消指定的畫格。
+
+## 3D 車體（`frontend/src/render3d/`）
+
+只依設計畫車，不影響模擬。做法見 `docs/decisions/0011-s6-3d-livery.md`。
+
+| 模組 | 內容 |
+| --- | --- |
+| `geometry.ts`、`mesh.ts` | `buildCarGeometry(car)` 回傳純資料；x 向前、y 向左、z 向上。不得 import three（測試會檢查） |
+| `paint.ts` | 車身與車號牌的塗裝指令 |
+| `livery.ts` | 色碼與車號的讀取規則 |
+| `texture.ts` | 把塗裝指令畫到畫布 |
+| `scene.ts` | Three.js 場景；更新時改寫既有網格 |
+| `viewer.ts` | 渲染器與軌道相機；只由 `ui/CarView.tsx` 動態載入 |
+
+- jsdom 沒有 WebGL：測試傳入假的 `createRenderer`；手感由使用者在瀏覽器確認。
+- 平面方塊保持 8 個頂點、用 `flatShading`（幾何測試靠頂點量俯仰角）。
 
 ## 物理核心（`backend/app/sim/`）
 
@@ -234,7 +260,7 @@ cd ..
 | `lap.py`、`maneuvers.py` | 暖胎一圈後的計時圈、直線與彎道 |
 | `samples.py` | 時間序列與警告 |
 
-- 改任何會影響數值的程式，要提高 `constants.py` 的 `MODEL_SEMVER`（contract.md 7.2，現為 0.3.0）。
+- 改任何會影響數值的程式，要提高 `constants.py` 的 `MODEL_SEMVER`（contract.md 7.2，現為 0.4.0）。
 - `app/sim` 不得 import 資料庫、API、檔案、時間或亂數模組（測試會檢查）。
 - 完整的單圈模擬用 `shared/fixtures/tracks/composite.json`（約 3.8 km，大小彎與長直道）。
 - L2 單圈每次要算暖胎與計時兩圈。沒有受損的車 `full` 約 3 到 4 秒、`fast` 約 0.5 到 1 秒；受損的車要跑兩次，可達數十秒。

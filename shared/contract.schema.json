@@ -641,6 +641,9 @@
             "title": "Reliability Index",
             "type": "number"
           },
+          "reliability_parts": {
+            "$ref": "#/$defs/ReliabilityParts"
+          },
           "retirement_risk": {
             "maximum": 1.0,
             "minimum": 0.0,
@@ -721,9 +724,34 @@
           "engine_temp_max_C",
           "reliability_index",
           "retirement_risk",
+          "reliability_parts",
           "samples"
         ],
         "title": "LapResult",
+        "type": "object"
+      },
+      "ReliabilityParts": {
+        "additionalProperties": false,
+        "description": "The chance that each part lasts the race (docs/decisions/0010).",
+        "properties": {
+          "engine_mechanical": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Engine Mechanical",
+            "type": "number"
+          },
+          "engine_thermal": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Engine Thermal",
+            "type": "number"
+          }
+        },
+        "required": [
+          "engine_thermal",
+          "engine_mechanical"
+        ],
+        "title": "ReliabilityParts",
         "type": "object"
       },
       "StraightResult": {

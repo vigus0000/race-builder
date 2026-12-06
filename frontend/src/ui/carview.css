@@ -1,0 +1,30 @@
+/* Stays in sight while the controls below it are changed. */
+.carview {
+  position: sticky;
+  top: 1rem;
+  z-index: 1;
+  background: Canvas;
+}
+
+.carview-stage {
+  height: clamp(12rem, 30vh, 20rem);
+}
+
+.carview-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  /* Dragging turns the car rather than scrolling the page. */
+  touch-action: none;
+}
+
+.carview .carview-note {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+@media (max-width: 60rem) {
+  .carview {
+    position: static;
+  }
+}

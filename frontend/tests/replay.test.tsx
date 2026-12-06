@@ -236,3 +236,12 @@ test("a lap that fails is reported", async () => {
   );
   expect(screen.queryByRole("button", { name: "播放" })).toBeNull();
 });
+
+test("the camera can follow the car", async () => {
+  await runLap();
+  expect(button("跟車").getAttribute("aria-pressed")).toBe("false");
+
+  fireEvent.click(button("跟車"));
+
+  await waitFor(() => expect(button("跟車").getAttribute("aria-pressed")).toBe("true"));
+});

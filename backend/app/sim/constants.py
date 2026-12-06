@@ -26,4 +26,4 @@ FAST_DAMAGED_LAP_UNCERTAINTY_PCT = 2.9
 V_CAP_MPS = 200.0
 
 # Part of model_version. Raise it whenever a code change alters any number.
-MODEL_SEMVER = "0.3.0"
+MODEL_SEMVER = "0.4.0"

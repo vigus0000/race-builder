@@ -28,7 +28,7 @@ class Recorder:
         band = vehicle.calibration.value("tire.temp_warning_band_C")
         self._tyre_hot = vehicle.tyre["temp_opt_C"] + band
         self._tyre_cold = vehicle.tyre["temp_opt_C"] - band
-        self._engine_fail = vehicle.calibration.value("reliability.engine_temp_fail_C")
+        self._engine_fail = vehicle.calibration.value("reliability.engine_temp_limit_C")
 
     def add(
         self,

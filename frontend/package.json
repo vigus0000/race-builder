@@ -9,11 +9,13 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "preact": "^11.2.0"
+    "preact": "^11.2.0",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
     "@testing-library/preact": "^3.2.6",
+    "@types/three": "^0.187.0",
     "jsdom": "^29.1.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",

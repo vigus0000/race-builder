@@ -94,6 +94,13 @@ class _ResultBase(ContractModel):
     warnings: list[Warning]
 
 
+class ReliabilityParts(ContractModel):
+    """The chance that each part lasts the race (docs/decisions/0010)."""
+
+    engine_thermal: Fraction
+    engine_mechanical: Fraction
+
+
 class LapResult(_ResultBase):
     test_type: Literal["lap"]
     track_slug: str = Field(pattern=SLUG_PATTERN)
@@ -106,7 +113,9 @@ class LapResult(_ResultBase):
     tire_temp_max_C: float
     engine_temp_max_C: float
     reliability_index: Fraction
+    # How badly the car is damaged on this lap; 1 is out of the race.
     retirement_risk: Fraction
+    reliability_parts: ReliabilityParts
     samples: TimeSeries
 
     @model_validator(mode="after")

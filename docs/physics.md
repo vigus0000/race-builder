@@ -140,7 +140,7 @@
 
 1. 暖胎圈由 `tire.start_temp_C` 開始，以理想車手全力跑一圈。
 2. 計時圈的起始胎溫等於暖胎圈結束胎溫，圈內持續變化。
-3. 引擎與煞車溫度取重複計時圈的週期解（方程式對溫度線性，可直接解出起點溫度），ERS 也是週期解；暖胎圈使用相同的值。
+3. 引擎與煞車溫度取重複計時圈的週期解（方程式對溫度線性，可直接解出起點溫度），ERS 也是週期解；暖胎圈使用相同的值。引擎的發熱取每段中點車速的狀態：起點車速在加速段偏低，長路段（`fast`）會因此讀得偏涼。
 
 速度與溫度反覆迭代到變化小於 0.05 K。兩圈的首尾車速都假設相同，暖胎圈沒有蛇行加熱。L1 的溫度固定。
 
@@ -158,13 +158,24 @@
 
 ## 11. 可靠度與損壞 [本]
 
-`R = clamp(1 − 機械磨耗 − 熱磨耗, 0, 1)`。機械磨耗依 `max_rpm` 時的活塞平均速度、熱磨耗依全圈引擎最高溫，都在安全值到失效值之間由 0 線性升到 1。
+每個部件有閾值與極限。超出量 `x = (量 − 閾值)/(極限 − 閾值)`，危險度
 
-鍵：`reliability.piston_speed_safe_mps`、`reliability.piston_speed_fail_mps`、`reliability.engine_temp_safe_C`、`reliability.engine_temp_fail_C`
+`H(x) = −ln(1 − p) · (e^(k·min(x, 5)) − 1)/(e^k − 1)`（`x ≤ 0` 時為 0）
 
-低於受損門檻時，功率與抓地力線性下降，`retirement_risk` 由 0 升到 1；低於退賽門檻直接為 1。模擬器先跑一圈未受損的車算出 `R`，需要時再用受損的車跑一次。回傳的 `reliability_index` 來自第一次，圈速、溫度與時間序列來自第二次。只有單圈測試計算損壞。
+`p` 是整場停在極限時的失效機率，`k` 決定放大的快慢。把這一圈當作比賽的樣本，部件的危險度是整圈的時間平均 `Σ H(x)·Δt/圈時`，完好機率 `e^(−H)`。`reliability_index` 是各部件完好機率的乘積。
 
-鍵：`reliability.damage_below`、`reliability.retire_below`、`reliability.min_power_factor`、`reliability.min_grip_factor`
+| 部件 | 量 |
+| --- | --- |
+| `engine_thermal` | 引擎溫度（每段取兩端平均） |
+| `engine_mechanical` | 活塞平均速度，按這一圈實際轉速 |
+
+鍵：`reliability.engine_temp_threshold_C`、`reliability.engine_temp_limit_C`、`reliability.piston_speed_threshold_mps`、`reliability.piston_speed_limit_mps`、`reliability.hazard_sharpness`、`reliability.failure_at_limit`、`reliability.low_below`
+
+本圈受損只看圈內最大值：任一部件的 `x_max` 超過 1 時，`s = min(1, (x_max − 1)/span)`，引擎功率乘 `1 − s·(1 − 最小功率比)`，`retirement_risk = s`；`s = 1` 時退賽，`reliability_index` 為 0。抓地力不受引擎受損影響。模擬器先跑一圈未受損的車判定，`s > 0` 時再用受損的車跑一次；`reliability_index` 與各部件值來自第一次，圈速、溫度與時間序列來自第二次。只有單圈測試計算。
+
+鍵：`reliability.damage_span`、`reliability.min_power_factor`
+
+輪胎、煞車與變速箱目前不列為部件。轉速上限高過實際換檔轉速之後沒有可靠度代價。這些值沒有公開資料可以對照，是為了讓一般設計可靠、極端設計才損壞而選的（`docs/decisions/0010-reliability-tyre-wear.md`）。
 
 ## 12. 定半徑彎道
 

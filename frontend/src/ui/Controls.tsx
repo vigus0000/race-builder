@@ -2,6 +2,7 @@
 import type { CarSpec } from "../api/types";
 import { type Field, type Module, readValue } from "../designer/catalog";
 import { fieldLabel, OPTION_LABELS } from "../designer/labels";
+import { ColorField, NumberField } from "./Livery";
 
 type Change = (path: string, raw: string) => void;
 
@@ -73,21 +74,35 @@ interface PanelsProps {
   onChange: Change;
 }
 
+/** The livery fields that have an editor of their own (ui/Livery). */
+const COLORS = ["livery.primary_color", "livery.secondary_color"];
+const NUMBER = "livery.number";
+
 export function Panels({ modules, car, invalid, onChange }: PanelsProps) {
+  const shared = (path: string) => ({
+    key: path,
+    car,
+    invalid: invalid.includes(path),
+    onChange,
+  });
+  const controls = (fields: Field[]) =>
+    fields.map((field) => <Control {...shared(field.path)} field={field} />);
   return (
     <div class="panels">
       {modules.map((module) => (
         <section class="panel" key={module.id}>
           <h2>{module.title}</h2>
-          {module.fields.map((field) => (
-            <Control
-              key={field.path}
-              field={field}
-              car={car}
-              invalid={invalid.includes(field.path)}
-              onChange={onChange}
-            />
-          ))}
+          {module.id === "livery" ? (
+            <>
+              {COLORS.map((path) => (
+                <ColorField {...shared(path)} path={path} />
+              ))}
+              {controls(module.fields.filter((f) => ![...COLORS, NUMBER].includes(f.path)))}
+              <NumberField {...shared(NUMBER)} path={NUMBER} />
+            </>
+          ) : (
+            controls(module.fields)
+          )}
         </section>
       ))}
     </div>

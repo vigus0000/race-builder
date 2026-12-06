@@ -5,7 +5,7 @@ from time import perf_counter
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Path
-from pydantic import TypeAdapter
+from pydantic import TypeAdapter, ValidationError
 
 from app.api.deps import SQLITE_MAX_INT, Connection, current_player
 from app.api.errors import ApiError, unbuildable
@@ -128,5 +128,9 @@ def get_run(
     row = runs.get(conn, run_id)
     if row is None:
         raise ApiError("not_found", "找不到這筆模擬結果")
-    result = TypeAdapter(SimResult).validate_json(row.result_json)
+    try:
+        result = TypeAdapter(SimResult).validate_json(row.result_json)
+    except ValidationError:
+        # Stored under an older contract; the cache no longer answers with it.
+        raise ApiError("not_found", "這筆模擬結果是舊版格式，請重新模擬") from None
     return RunRecord(run_id=row.id, result=result)

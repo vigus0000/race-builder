@@ -40,7 +40,14 @@ function createControllers() {
 
 type Player = ReturnType<typeof createPlayback>;
 
-function Controls({ clock, player }: { clock: Playback; player: Player }) {
+interface ControlsProps {
+  clock: Playback;
+  player: Player;
+  follow: boolean;
+  onFollow: () => void;
+}
+
+function Controls({ clock, player, follow, onFollow }: ControlsProps) {
   return (
     <div class="controls">
       <button class="play" onClick={player.toggle}>
@@ -51,6 +58,9 @@ function Controls({ clock, player }: { clock: Playback; player: Player }) {
           {rate}×
         </button>
       ))}
+      <button aria-pressed={follow} onClick={onFollow}>
+        跟車
+      </button>
       <input
         type="range"
         aria-label="時間軸"
@@ -139,7 +149,9 @@ const SUMMARY: [string, number, (lap: LapResult) => number | undefined][] = [
   ["最高胎溫（°C）", 1, (lap) => lap.tire_temp_max_C],
   ["最高引擎溫度（°C）", 1, (lap) => lap.engine_temp_max_C],
   ["可靠度", 3, (lap) => lap.reliability_index],
-  ["退賽風險", 3, (lap) => lap.retirement_risk],
+  ["引擎熱", 3, (lap) => lap.reliability_parts.engine_thermal],
+  ["引擎機械", 3, (lap) => lap.reliability_parts.engine_mechanical],
+  ["本圈受損程度", 3, (lap) => lap.retirement_risk],
 ];
 
 function Summary({ car, ghost }: { car: LapResult; ghost: LapResult | null }) {
@@ -213,6 +225,7 @@ interface ViewProps {
 function View({ shown, clock, player }: ViewProps) {
   const { track, car, ghost, ghostLabel } = shown;
   const theme = useTheme();
+  const [follow, setFollow] = useState(false);
   const difference = useMemo(() => (car && ghost ? largestDifference(car, ghost) : null), [
     car,
     ghost,
@@ -226,10 +239,22 @@ function View({ shown, clock, player }: ViewProps) {
 
   return (
     <>
-      <Controls clock={clock} player={player} />
+      <Controls
+        clock={clock}
+        player={player}
+        follow={follow}
+        onFollow={() => setFollow(!follow)}
+      />
       <Legend ghostLabel={ghost ? ghostLabel : null} theme={theme} />
       <div class="stage">
-        <TrackMap track={track} t_s={clock.t_s} car={car} ghost={ghost} theme={theme} />
+        <TrackMap
+          track={track}
+          t_s={clock.t_s}
+          car={car}
+          ghost={ghost}
+          follow={follow}
+          theme={theme}
+        />
         <div class="readouts">
           <Readout testId="readout-car" title="本車" color={theme.car} moment={now} />
           {ghostNow && (

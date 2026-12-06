@@ -22,7 +22,7 @@ def damaged_car() -> dict:
     """The low downforce sample with too little cooling: it retires on composite."""
     return with_values(
         load_fixture("cars/sample_low_downforce.json"),
-        {"cooling.radiator_area_m2": 0.6, "cooling.inlet_area_m2": 0.07},
+        {"cooling.radiator_area_m2": 0.5, "cooling.inlet_area_m2": 0.06},
     )
 
 

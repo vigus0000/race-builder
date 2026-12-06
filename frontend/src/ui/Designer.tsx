@@ -5,6 +5,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { createApi } from "../api/client";
 import { createStore } from "../designer/store";
+import { CarView } from "./CarView";
 import { Panels } from "./Controls";
 import { Replay } from "./Replay";
 import { FailureNote, Sidebar } from "./Sidebar";
@@ -27,12 +28,15 @@ export function Designer() {
   return (
     <>
       <div class="designer">
-        <Panels
-          modules={state.modules}
-          car={state.car}
-          invalid={state.quote.invalid}
-          onChange={store.setValue}
-        />
+        <div class="workbench">
+          <CarView car={state.car} />
+          <Panels
+            modules={state.modules}
+            car={state.car}
+            invalid={state.quote.invalid}
+            onChange={store.setValue}
+          />
+        </div>
         <Sidebar state={state} store={store} />
       </div>
       <Replay state={state} />

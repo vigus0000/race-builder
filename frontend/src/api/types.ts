@@ -157,6 +157,7 @@ export interface LapResult {
   engine_temp_max_C: number;
   reliability_index: number;
   retirement_risk: number;
+  reliability_parts: ReliabilityParts;
   samples: TimeSeries;
 }
 
@@ -206,6 +207,11 @@ export interface PowerUnit {
   gear_ratios: number[];
   ers_capacity_J: number;
   ers_power_W: number;
+}
+
+export interface ReliabilityParts {
+  engine_thermal: number;
+  engine_mechanical: number;
 }
 
 export interface RunRecord {
