@@ -70,7 +70,7 @@ def timed_lap(car_name: str, track_name: str, fidelity: str):
         path = full_path(track)
     else:
         path = coarse_path(track, FAST_SEGMENT_M, FAST_CURVATURE_TOLERANCE_1PM)
-    healthy = DamageEffects(1.0, 1.0, 0.0, False)
+    healthy = DamageEffects(1.0, 0.0, False)
     return run_lap(vehicle, SingleTrack(vehicle), path, healthy)
 
 
@@ -94,4 +94,4 @@ def test_a_healthy_lap_reports_how_it_settled(track, fidelity):
 def test_the_changed_numbers_have_a_new_model_version():
     from app.sim import model_version
 
-    assert model_version(project_calibration()).startswith("sim-L2-0.3.0+cal.")
+    assert model_version(project_calibration()).startswith("sim-L2-0.5.0+cal.")

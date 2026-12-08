@@ -8,14 +8,14 @@
 
 body {
   margin: 0 auto;
-  max-width: 80rem;
+  max-width: 90rem;
   padding: 1rem;
 }
 
 .designer {
   display: grid;
   gap: 1rem;
-  grid-template-columns: minmax(0, 1fr) 24rem;
+  grid-template-columns: minmax(0, 1fr) 27rem;
   align-items: start;
 }
 
@@ -36,11 +36,122 @@ body {
   grid-column: 1 / -1;
 }
 
-.panels {
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.5rem;
+}
+
+.tabs button {
+  font: inherit;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tabs button[aria-pressed="true"] {
+  background: CanvasText;
+  color: Canvas;
+}
+
+/* A dot marks a module that differs from the baseline. */
+.tabs button[data-changed="true"]::after {
+  content: " •";
+}
+
+.tabs button[data-invalid="true"] {
+  border-color: var(--worse);
+}
+
+/* Hidden, not removed: every module stays on the page. */
+.module:not(.active) {
+  display: none;
+}
+
+.fields {
   display: grid;
-  gap: 1rem;
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: 0.6rem;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
   align-items: start;
+}
+
+.fields .field {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+}
+
+.fields .field[data-changed="true"] {
+  border-color: CanvasText;
+}
+
+.field-head {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.field-head label {
+  font-weight: bold;
+}
+
+.value input {
+  width: 5.5rem;
+  font: inherit;
+  text-align: right;
+}
+
+.unit {
+  display: inline-block;
+  min-width: 2.5rem;
+  margin-left: 0.25rem;
+}
+
+.field-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.baseline {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin-left: auto;
+}
+
+.help summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.help p,
+.help dl {
+  margin: 0.3rem 0;
+  font-size: 0.9rem;
+}
+
+.help dl div {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  gap: 0.4rem;
+}
+
+.help dt {
+  font-weight: bold;
+}
+
+.help dd {
+  margin: 0;
 }
 
 aside {
@@ -77,7 +188,8 @@ aside label {
 .range {
   display: grid;
   gap: 0.5rem;
-  grid-template-columns: minmax(0, 1fr) 7rem;
+  grid-template-columns: 2rem minmax(0, 1fr) 2rem;
+  align-items: center;
 }
 
 .remaining strong {
@@ -110,6 +222,62 @@ td {
 th:first-child,
 td:first-child {
   text-align: left;
+}
+
+.headline {
+  border: 1px solid var(--line);
+  border-left-width: 0.4rem;
+  border-radius: 0.4rem;
+  padding: 0.4rem 0.7rem;
+}
+
+.headline[data-tone-box="better"] {
+  border-left-color: var(--better);
+}
+
+.headline[data-tone-box="worse"] {
+  border-left-color: var(--worse);
+}
+
+.headline .lap strong {
+  font-size: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.headline .verdict {
+  font-size: 1.15rem;
+  font-weight: bold;
+}
+
+.headline[data-tone-box="better"] .verdict,
+.changes .up {
+  color: var(--better);
+}
+
+.headline[data-tone-box="worse"] .verdict,
+.changes .down {
+  color: var(--worse);
+}
+
+.changes {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+.metrics .group th {
+  text-align: left;
+  padding-top: 0.7rem;
+}
+
+.gloss {
+  display: block;
+  opacity: 0.7;
+  font-size: 0.75rem;
+}
+
+.delta small {
+  display: block;
 }
 
 [data-tone="better"] .delta {

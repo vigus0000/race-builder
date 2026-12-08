@@ -32,7 +32,7 @@
     "arb_rear_Nm_per_rad": 45000.0
   },
   "tires": {
-    "compound": "soft",
+    "compound": "medium",
     "width_m": 0.40,
     "rolling_radius_m": 0.32
   },

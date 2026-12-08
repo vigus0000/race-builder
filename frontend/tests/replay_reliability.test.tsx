@@ -49,7 +49,16 @@ test("the summary tells reliability apart from damage on this lap", async () => 
   const value = await runLap({
     reliability_index: 0.72,
     retirement_risk: 0.25,
-    reliability_parts: { engine_thermal: 0.8, engine_mechanical: 0.9 },
+    reliability_parts: {
+      engine_thermal: 0.8,
+      engine_mechanical: 0.9,
+      tyre_front: 1,
+      tyre_rear: 0.95,
+    },
+    tyre_life_front_m: 412_300,
+    tyre_life_rear_m: 168_000,
+    pit_stops: 2,
+    warnings: [{ code: "tyre_wear", at_s_m: null, severity: "warn" }],
   });
 
   expect(value("可靠度")).toBe("0.720");
@@ -57,4 +66,17 @@ test("the summary tells reliability apart from damage on this lap", async () => 
   expect(value("引擎機械")).toBe("0.900");
   expect(value("本圈受損程度")).toBe("0.250");
   expect(screen.queryByText("退賽風險")).toBeNull();
+  expect(value("前胎耐久")).toBe("1.000");
+  expect(value("後胎耐久")).toBe("0.950");
+  expect(value("前胎壽（km）")).toBe("412");
+  expect(value("後胎壽（km）")).toBe("168");
+  expect(value("停站次數")).toBe("2");
+  expect(screen.getByText(/輪胎撐不到換胎/)).toBeTruthy();
+});
+
+test("a lap without a tyre life leaves those rows out", async () => {
+  const value = await runLap({ tyre_life_front_m: null, tyre_life_rear_m: null });
+
+  expect(value("前胎壽（km）")).toBeUndefined();
+  expect(value("後胎壽（km）")).toBeUndefined();
 });

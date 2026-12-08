@@ -39,6 +39,8 @@ export interface State {
   carName: string;
   /** The stored version the estimate compares with; null is the example car. */
   baseVersionId: number | null;
+  /** The design of that baseline. */
+  baseCar: CarSpec | null;
   tracks: TrackSummary[];
   trackSlug: string;
   estimate: EstimateResult | null;
@@ -68,6 +70,7 @@ const INITIAL: State = {
   carId: null,
   carName: "我的賽車",
   baseVersionId: null,
+  baseCar: null,
   tracks: [],
   trackSlug: DEFAULT_TRACK,
   estimate: null,
@@ -170,6 +173,7 @@ export function createStore({ api, storage, delayMs = 250 }: StoreOptions) {
         budgetLimit: design.budget_limit,
         defaultCar: design.default_car,
         car: design.default_car,
+        baseCar: design.default_car,
         tracks,
         trackSlug: preferred ? DEFAULT_TRACK : (tracks[0]?.slug ?? DEFAULT_TRACK),
       });
@@ -222,14 +226,15 @@ export function createStore({ api, storage, delayMs = 250 }: StoreOptions) {
   /** A stored version becomes the design and the baseline. */
   function adopt(carId: number, version: CarVersion): void {
     const carName = state.cars.find((c) => c.id === carId)?.name ?? state.carName;
-    set({ car: version.spec, carId, carName, baseVersionId: version.id, error: null });
+    const car = version.spec;
+    set({ car, carId, carName, baseVersionId: version.id, baseCar: car, error: null });
     requestEstimate();
   }
 
   async function storeVersion(playerId: number, carId: number, car: CarSpec): Promise<void> {
     const version = await api.saveVersion(playerId, carId, car);
     if (emptyCar?.id === carId) emptyCar = null;
-    set({ carId, baseVersionId: version.id });
+    set({ carId, baseVersionId: version.id, baseCar: car });
     requestEstimate();
   }
 
@@ -284,7 +289,8 @@ export function createStore({ api, storage, delayMs = 250 }: StoreOptions) {
     if (!defaultCar) return;
     try {
       const { name, car } = parseCarFile(text, defaultCar);
-      set({ car, carName: name, carId: null, baseVersionId: null, error: null });
+      const baseline = { baseVersionId: null, baseCar: defaultCar };
+      set({ car, carName: name, carId: null, ...baseline, error: null });
     } catch (error) {
       set({ error: asFailure(error) });
       return;

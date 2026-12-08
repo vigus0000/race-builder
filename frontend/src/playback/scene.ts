@@ -94,6 +94,8 @@ export interface SceneInput {
   t_s: number;
   car: SampledResult;
   ghost?: SampledResult | null;
+  /** More ghosts. With any, every ghost carries its number. */
+  others?: { car: SampledResult; color: string; number: number }[];
   /** Keep the car in the middle and show FOLLOW_SPAN_M across. */
   follow?: boolean;
   theme: Theme;
@@ -105,8 +107,25 @@ function around(x_m: number, y_m: number, width: number, height: number): Projec
   return (x, y) => [width / 2 + (x - x_m) * scale, height / 2 - (y - y_m) * scale];
 }
 
+/** Below its ring, clear of the car's own label above. Each number has its own
+ * place side by side, so that ghosts running together can still be counted.
+ */
+function ghostNumber(x: number, y: number, number: number, theme: Theme): Command {
+  return {
+    kind: "text",
+    role: "ghost-number",
+    x: x + (number - 2) * 9,
+    y: y + GHOST_RADIUS + 2,
+    text: String(number),
+    fill: theme.text,
+    align: "center",
+    baseline: "top",
+  };
+}
+
 export function trackScene(input: SceneInput): Command[] {
   const { track, width, height, padding = PADDING, t_s, car, ghost, follow, theme } = input;
+  const { others = [] } = input;
   const moment = stateAt(car, t_s);
   const centre = positionAt(track, moment.s_m);
   const project = follow
@@ -174,6 +193,24 @@ export function trackScene(input: SceneInput): Command[] {
       stroke: theme.ghost,
       width: 2.5,
     });
+    if (others.length > 0) commands.push(ghostNumber(x, y, 1, theme));
+  }
+
+  for (const other of others) {
+    const [x, y] = place(stateAt(other.car, t_s).s_m);
+    commands.push(
+      {
+        kind: "circle",
+        role: "other-ghost",
+        x,
+        y,
+        r: GHOST_RADIUS,
+        fill: null,
+        stroke: other.color,
+        width: 2.5,
+      },
+      ghostNumber(x, y, other.number, theme),
+    );
   }
 
   for (const run of trail(car, t_s, place)) {

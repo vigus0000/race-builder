@@ -33,8 +33,11 @@ F1 非正常賽車設計模擬遊戲（網頁）。玩家自行設計賽車（�
 
 ```
 Makefile
+start.bat、start.py        快速啟動（缺套件先安裝，開兩個伺服器與瀏覽器）
 CLAUDE.md
-changelog.md               各階段的變更紀錄
+requirements.txt           只引用 backend/requirements.txt；版本在那裡改
+README.md                  專案介紹、啟動方式與已知限制
+changelog.md               變更紀錄（Keep a Changelog 格式，新變更寫在 [Unreleased]）
 docs/
   contract.md              資料契約
   physics.md               物理公式、出處與檢驗範圍
@@ -111,6 +114,8 @@ cd ..
 
 ## 指令
 
+只要玩：雙擊 `start.bat`（其他系統 `python start.py`，`--no-browser` 不開瀏覽器）。缺虛擬環境或套件會先安裝，8000 或 5173 被占用時不啟動；Ctrl+C 或關掉視窗結束。它不用 `--reload`，改後端程式要重開；開發用 `make dev`。`start.bat` 只寫 ASCII。
+
 | 指令 | 作用 |
 |---|---|
 | `make dev` | 同時啟動後端（http://127.0.0.1:8000）與前端（http://localhost:5173），Ctrl+C 結束 |
@@ -184,12 +189,14 @@ cd ..
   - S5 起「寫測試並確認失敗」之後直接實作，不停下來等同意（使用者 2026-12-04 同意）；改既有測試、校準值與提交仍要先問。
 - **S6 3D 車體與外觀：完成。** 見 `docs/decisions/0011-s6-3d-livery.md`，待核驗事項在該檔第 9 節。契約與後端沒有改動。
 - **契約 v0.7.0：引擎可靠度分部件計算：已實作。** 見 `docs/decisions/0010-reliability-tyre-wear.md` 第 12 節。`MODEL_SEMVER` 0.4.0。
-  - `make test` 還不是綠燈：`sim/test_lap_convergence.py` 有 8 個案例用舊的 `DamageEffects` 與版本字串，等使用者同意才改（第 12.1 節）。
   - `reliability_index` 是完賽機率（各部件相乘），`retirement_risk` 是本圈受損程度。煞車與變速箱不列部件。
   - 驗收條件在 `backend/tests/sim/test_reliability_acceptance.py`：一般設計要可靠，只有極端設計退賽。
-- **待同意（尚未實作）：**
-  - 輪胎磨耗（影響抓地力與圈速，一場 1 到 3 停）：0010 第 13 節。
-  - 回放鎖定一倍速：要改 S5 的測試（0011 第 6 節）。
+- **契約 v0.8.0：輪胎磨耗與停站：完成。** 見 0010 第 13、14 節。`MODEL_SEMVER` 0.5.0。
+  - 單圈代表賽段中段，磨耗降低抓地力；300 km 比賽依胎壽停 1 到 3 次。直線、彎道、風洞用新胎。
+  - 圈速不含換胎時間（使用者 2026-12-08 決定暫時不算）。
+  - 高下壓力範例車改用中性胎。
+- **回放鎖定一倍速：完成**（使用者 2026-12-08 確認，0011 第 6 節）。
+- **S7 易用性與跑動紀錄：完成。** 見 `docs/decisions/0012-s7-usability.md`，待核驗事項在該檔第 7 節。契約與後端沒有改動。
 
 ## 設計器（`frontend/src/designer/`）
 
@@ -204,9 +211,15 @@ cd ..
 | `delta.ts` | 差值列、好壞判定、主要代價 |
 | `estimator.ts` | 250 ms debounce，只採用最新一次改動的回應 |
 | `path.ts` | 以點號路徑讀寫 CarSpec |
+| `units.ts` | 畫面用的易讀單位（L、MJ、kW、mm、kN/m、%）與 SI 互換 |
+| `help.ts` | 每個參數的說明；寫的是本模擬的行為，改物理或校準值後要重新核對 |
+| `summary.ts` | 預估的結論句、好壞清單、指標分組與白話解釋 |
 
 - `player_id` 存在 `localStorage` 的 `racebuilder.player_id`。
 - 首頁只能有一個 `role="status"`（後端狀態），錯誤訊息用 `role="alert"`。
+- 零件分頁用 CSS 隱藏其他模組，六個面板都留在頁面上。
+- 控制項內部的值一律是 SI；只有數值框與文字用 `units.ts` 換算。
+- 新增零件欄位時要一併補 `labels.ts` 與 `help.ts`（測試會檢查）。
 
 ## 回放（`frontend/src/playback/`）
 
@@ -216,11 +229,13 @@ cd ..
 | --- | --- |
 | `stateAt.ts` | `stateAt(result, t)`：位置、速度、溫度線性內插；檔位、踏板、`drive_state` 沿用路段起點 |
 | `track.ts` | 距離轉俯視座標；車的畫面位置一律由此查出 |
-| `player.ts` | 播放時鐘與 `requestAnimationFrame` 驅動；只管時間 |
+| `player.ts` | 播放時鐘與 `requestAnimationFrame` 驅動；只管時間，固定一倍速 |
 | `scene.ts`、`chart.ts` | 回傳繪圖指令（`commands.ts`），測試只看指令 |
 | `render.ts` | 唯一碰 Canvas 的地方 |
 | `compare.ts` | 200 m 滑動視窗中時間差最大的路段 |
-| `replay.ts` | 取賽道、跑 `full` 單圈、挑幽靈車（設計與畫面不同的最新已存版本，塗裝不算） |
+| `records.ts` | 跑動紀錄，存在 `localStorage` 的 `racebuilder.runs`（最多 30 筆，不存時間序列） |
+| `diff.ts` | 兩個設計不同的參數（塗裝不算） |
+| `replay.ts` | 取賽道、跑 `full` 單圈、跑幽靈車：勾選的紀錄（最多 3 筆），沒勾選時用設計與畫面不同的最新已存版本 |
 | `series.ts`、`theme.ts`、`labels.ts` | 取樣查值、顏色、中文名稱 |
 
 - 狀態顏色依契約 A.4，另以文字標出狀態名稱。
@@ -253,14 +268,14 @@ cd ..
 | --- | --- |
 | `api.py` | `simulate`、四種測試的參數、組出 SimResult、可靠度與損壞流程 |
 | `vehicle.py` | 由零件算質量與重心，保存各子系統的校準值 |
-| `engine.py`、`drivetrain.py`、`aero.py`、`tire.py`、`loads.py`、`thermal.py`、`reliability.py` | 元件公式 |
+| `engine.py`、`drivetrain.py`、`aero.py`、`tire.py`、`wear.py`、`loads.py`、`thermal.py`、`reliability.py` | 元件公式 |
 | `pointmass.py`、`singletrack.py` | L1、L2 模型，介面相同（`limit_speed`、`accelerate`、`brake`、`state`） |
 | `solver.py` | 封閉圈前後掃描、直線步進、求根 |
 | `path.py` | 賽道取樣：原始（`full`）與貼合彎道的約 25 m 分段（`fast`） |
 | `lap.py`、`maneuvers.py` | 暖胎一圈後的計時圈、直線與彎道 |
 | `samples.py` | 時間序列與警告 |
 
-- 改任何會影響數值的程式，要提高 `constants.py` 的 `MODEL_SEMVER`（contract.md 7.2，現為 0.4.0）。
+- 改任何會影響數值的程式，要提高 `constants.py` 的 `MODEL_SEMVER`（contract.md 7.2，現為 0.5.0）。
 - `app/sim` 不得 import 資料庫、API、檔案、時間或亂數模組（測試會檢查）。
 - 完整的單圈模擬用 `shared/fixtures/tracks/composite.json`（約 3.8 km，大小彎與長直道）。
 - L2 單圈每次要算暖胎與計時兩圈。沒有受損的車 `full` 約 3 到 4 秒、`fast` 約 0.5 到 1 秒；受損的車要跑兩次，可達數十秒。

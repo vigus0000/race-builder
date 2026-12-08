@@ -158,6 +158,9 @@ export interface LapResult {
   reliability_index: number;
   retirement_risk: number;
   reliability_parts: ReliabilityParts;
+  tyre_life_front_m: number | null;
+  tyre_life_rear_m: number | null;
+  pit_stops: number;
   samples: TimeSeries;
 }
 
@@ -212,6 +215,8 @@ export interface PowerUnit {
 export interface ReliabilityParts {
   engine_thermal: number;
   engine_mechanical: number;
+  tyre_front: number;
+  tyre_rear: number;
 }
 
 export interface RunRecord {
@@ -319,7 +324,7 @@ export interface TrackSummary {
 }
 
 export interface Warning {
-  code: "engine_overtemp" | "tire_overtemp" | "tire_cold" | "brake_fade" | "power_derate" | "ers_depleted" | "traction_limited" | "reliability_low" | "vehicle_damage" | "retired" | "not_converged";
+  code: "engine_overtemp" | "tire_overtemp" | "tire_cold" | "brake_fade" | "power_derate" | "ers_depleted" | "traction_limited" | "reliability_low" | "vehicle_damage" | "retired" | "tyre_wear" | "not_converged";
   at_s_m: number | null;
   severity: "info" | "warn" | "critical";
 }

@@ -1,0 +1,7 @@
+# Python packages needed to run racebuilder (Python 3.11+).
+#   pip install -r requirements.txt
+#
+# The versions are pinned in backend/requirements.txt; change them there.
+# For the tests use backend/requirements-dev.txt instead.
+# The frontend is not Python: run "npm install" in frontend/ (package.json).
+-r backend/requirements.txt

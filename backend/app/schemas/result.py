@@ -11,6 +11,7 @@ SECTOR_SUM_TOLERANCE_S = 1e-9
 
 Fraction = Annotated[float, Field(ge=0.0, le=1.0)]
 NonNegative = Annotated[float, Field(ge=0.0)]
+Positive = Annotated[float, Field(gt=0.0)]
 
 
 def _strictly_increasing(values: list[float]) -> bool:
@@ -42,6 +43,7 @@ class Warning(ContractModel):
         "reliability_low",
         "vehicle_damage",
         "retired",
+        "tyre_wear",
         "not_converged",
     ]
     at_s_m: float | None
@@ -99,6 +101,8 @@ class ReliabilityParts(ContractModel):
 
     engine_thermal: Fraction
     engine_mechanical: Fraction
+    tyre_front: Fraction
+    tyre_rear: Fraction
 
 
 class LapResult(_ResultBase):
@@ -116,6 +120,10 @@ class LapResult(_ResultBase):
     # How badly the car is damaged on this lap; 1 is out of the race.
     retirement_risk: Fraction
     reliability_parts: ReliabilityParts
+    # How far a set of tyres goes when driven like this; None if not computed.
+    tyre_life_front_m: Positive | None
+    tyre_life_rear_m: Positive | None
+    pit_stops: int = Field(ge=1, le=3)
     samples: TimeSeries
 
     @model_validator(mode="after")

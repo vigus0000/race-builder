@@ -32,7 +32,9 @@ export function Designer() {
           <CarView car={state.car} />
           <Panels
             modules={state.modules}
+            parts={state.parts}
             car={state.car}
+            base={state.baseCar}
             invalid={state.quote.invalid}
             onChange={store.setValue}
           />

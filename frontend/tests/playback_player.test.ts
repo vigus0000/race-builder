@@ -37,35 +37,28 @@ async function playback(duration = 66) {
 
 const time = (player: any) => player.getState().t_s;
 
-test("the rates are 5, 20 and 60", async () => {
-  const { RATES } = await playerModule();
-
-  expect([...RATES]).toEqual([5, 20, 60]);
-});
-
-test("time advances by the rate while playing", async () => {
+test("time advances as fast as real time while playing", async () => {
   const { advance } = await playerModule();
-  const state = { t_s: 1, duration_s: 66, rate: 20, playing: true };
+  const state = { t_s: 1, duration_s: 66, playing: true };
 
-  expect(advance(state, 0.5)).toEqual({ ...state, t_s: 11 });
+  expect(advance(state, 0.5)).toEqual({ ...state, t_s: 1.5 });
   expect(advance({ ...state, playing: false }, 0.5)).toEqual({ ...state, playing: false });
 });
 
 test("the clock stops at the end", async () => {
   const { advance } = await playerModule();
 
-  expect(advance({ t_s: 60, duration_s: 66, rate: 60, playing: true }, 1)).toEqual({
+  expect(advance({ t_s: 65.5, duration_s: 66, playing: true }, 1)).toEqual({
     t_s: 66,
     duration_s: 66,
-    rate: 60,
     playing: false,
   });
 });
 
-test("loading waits at the start at rate 5", async () => {
+test("loading waits at the start", async () => {
   const { player, frames } = await playback();
 
-  expect(player.getState()).toEqual({ t_s: 0, duration_s: 66, rate: 5, playing: false });
+  expect(player.getState()).toEqual({ t_s: 0, duration_s: 66, playing: false });
   expect(frames.waiting.size).toBe(0);
 });
 
@@ -77,20 +70,8 @@ test("the first frame after play only starts the clock", async () => {
   expect(time(player)).toBe(0);
   frames.frame(5100);
 
-  expect(time(player)).toBeCloseTo(0.5, 9);
+  expect(time(player)).toBeCloseTo(0.1, 9);
   expect(frames.waiting.size).toBe(1);
-});
-
-test("a new rate applies from the next frame", async () => {
-  const { player, frames } = await playback();
-  player.play();
-  frames.frame(0);
-  frames.frame(100);
-
-  player.setRate(60);
-  frames.frame(200);
-
-  expect(time(player)).toBeCloseTo(6.5, 9);
 });
 
 test("a long gap between frames counts as a quarter second", async () => {
@@ -100,7 +81,7 @@ test("a long gap between frames counts as a quarter second", async () => {
 
   frames.frame(60_000);
 
-  expect(time(player)).toBeCloseTo(1.25, 9);
+  expect(time(player)).toBeCloseTo(0.25, 9);
 });
 
 test("pause stops the frames, and playing again does not jump", async () => {
@@ -115,7 +96,7 @@ test("pause stops the frames, and playing again does not jump", async () => {
 
   player.play();
   frames.frame(9000);
-  expect(time(player)).toBeCloseTo(0.5, 9);
+  expect(time(player)).toBeCloseTo(0.1, 9);
 });
 
 test("toggle plays and pauses, with one pending frame at most", async () => {
@@ -144,17 +125,16 @@ test("seeking is limited to the result and keeps playing or paused", async () =>
   frames.frame(0);
   player.seek(10);
   frames.frame(100);
-  expect(time(player)).toBeCloseTo(10.5, 9);
+  expect(time(player)).toBeCloseTo(10.1, 9);
 });
 
 test("the end stops the frames, and play starts again from the beginning", async () => {
-  const { player, frames } = await playback(1);
-  player.setRate(60);
+  const { player, frames } = await playback(0.05);
   player.play();
   frames.frame(0);
 
   frames.frame(100);
-  expect(player.getState()).toMatchObject({ t_s: 1, playing: false });
+  expect(player.getState()).toMatchObject({ t_s: 0.05, playing: false });
   expect(frames.waiting.size).toBe(0);
 
   player.play();

@@ -16,6 +16,8 @@ class Condition(NamedTuple):
     brake_temp_C: float = 0.0
     ers_fraction: float = 1.0  # share of the electric power available
     power: float = 1.0  # damage factor
+    wear_grip_front: float = 1.0  # what worn tyres keep of their grip
+    wear_grip_rear: float = 1.0
 
 
 class State(NamedTuple):

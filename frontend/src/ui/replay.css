@@ -157,3 +157,51 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.records .scroll {
+  max-height: 20rem;
+  overflow: auto;
+}
+
+.records th:nth-child(2),
+.records td.name {
+  text-align: left;
+}
+
+.records th,
+.records td {
+  padding-right: 0.5rem;
+}
+
+.records .name input {
+  font: inherit;
+  width: 9rem;
+}
+
+.records .name small {
+  display: block;
+}
+
+.records tbody tr:first-child td {
+  border-bottom: none;
+}
+
+.records .more td {
+  text-align: left;
+}
+
+.records dl {
+  display: grid;
+  gap: 0.2rem 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+}
+
+.records dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.records dd {
+  margin: 0;
+}

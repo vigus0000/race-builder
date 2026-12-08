@@ -38,6 +38,12 @@ function costOf(path: string, rows: Part[], value: unknown): number | null {
   return span ? (row.cost * (number - row.min_value)) / span : 0;
 }
 
+/** What one setting of the car costs now; 0 when it is not sold. */
+export function fieldCost(parts: Part[], car: object, path: string): number {
+  const rows = groupByField(parts).get(path);
+  return rows ? (costOf(path, rows, readValue(car, path)) ?? 0) : 0;
+}
+
 export function quote(parts: Part[], car: object, limit: number): Quote {
   const fields = groupByField(parts);
   let total = 0;

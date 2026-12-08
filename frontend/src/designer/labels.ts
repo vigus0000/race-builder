@@ -48,7 +48,7 @@ export const FIELD_LABELS: Record<string, FieldLabel> = {
   "cooling.radiator_area_m2": { label: "散熱器面積", unit: "m²", step: 0.01 },
   "cooling.inlet_area_m2": { label: "進氣口面積", unit: "m²", step: 0.001 },
   "weight.ballast_mass_kg": { label: "配重質量", unit: "kg", step: 1 },
-  "weight.ballast_x_frac": { label: "配重位置（0 前軸，1 後軸）", step: 0.01 },
+  "weight.ballast_x_frac": { label: "配重位置", step: 0.01 },
   "weight.ballast_height_m": { label: "配重高度", unit: "m", step: 0.01 },
   "livery.primary_color": { label: "主色" },
   "livery.secondary_color": { label: "副色" },

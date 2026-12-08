@@ -15,7 +15,8 @@ from contract_helpers import (
 )
 from s3_helpers import body, simulate
 
-PARTS = ["engine_thermal", "engine_mechanical"]
+PARTS = ["engine_thermal", "engine_mechanical", "tyre_front", "tyre_rear"]
+LIVES = ["tyre_life_front_m", "tyre_life_rear_m"]
 
 
 def lap_result() -> dict:
@@ -39,6 +40,19 @@ def test_a_part_reliability_is_a_fraction(name, value):
 @pytest.mark.parametrize("name", PARTS)
 def test_every_part_is_required(name):
     assert_result_rejected(without(lap_result(), f"reliability_parts.{name}"))
+
+
+@pytest.mark.parametrize("name", LIVES)
+def test_a_tyre_life_is_positive_or_unknown(name):
+    validate_result(with_values(lap_result(), {name: None}))
+    assert_result_rejected(with_values(lap_result(), {name: 0.0}))
+    assert_result_rejected(without(lap_result(), name))
+
+
+@pytest.mark.parametrize("stops", [0, 4, 1.5])
+def test_there_are_one_to_three_pit_stops(stops):
+    assert_result_rejected(with_values(lap_result(), {"pit_stops": stops}))
+    assert_result_rejected(without(lap_result(), "pit_stops"))
 
 
 def test_a_run_stored_in_an_older_form_is_not_found(tmp_path):

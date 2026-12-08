@@ -7,6 +7,7 @@ import type { CarSpec } from "../api/types";
 import { readValue } from "../designer/catalog";
 import { fieldLabel } from "../designer/labels";
 import { readColor, readNumber } from "../render3d/livery";
+import { HelpNote } from "./Help";
 
 type Change = (path: string, raw: string) => void;
 
@@ -84,6 +85,7 @@ export function ColorField({ path, car, invalid, onChange }: FieldProps) {
           onAccept={(color) => onChange(path, color)}
         />
       </span>
+      <HelpNote path={path} />
     </div>
   );
 }
@@ -102,6 +104,7 @@ export function NumberField({ path, car, invalid, onChange }: FieldProps) {
         complaint="車號要是 0 到 99 的整數"
         onAccept={(number) => onChange(path, number)}
       />
+      <HelpNote path={path} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 # contract.md：CarSpec、Track、SimResult 契約
 
-- 版本：v0.7.0，對應 `schema_version = 1`
-- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動與 v0.3.0 的模擬輸出欄位（`docs/decisions/0002-s2-sim-outputs.md`）已同步到程式。v0.5.0 的模擬 API 見 `docs/decisions/0006-s3-api.md` 與 `0007-s3-review.md`。v0.6.0 的零件目錄、預算、匯出匯入見 `0008-s4-designer.md`。v0.7.0 的可靠度見 `0010-reliability-tyre-wear.md`（輪胎損耗尚未納入）
+- 版本：v0.8.0，對應 `schema_version = 1`
+- 狀態：第 3 節範圍已於 2026-12-03 過目定案（見 `docs/decisions/0001-s2-prerequisites.md`）。CarSpec 的 v0.2.0 改動與 v0.3.0 的模擬輸出欄位（`docs/decisions/0002-s2-sim-outputs.md`）已同步到程式。v0.5.0 的模擬 API 見 `docs/decisions/0006-s3-api.md` 與 `0007-s3-review.md`。v0.6.0 的零件目錄、預算、匯出匯入見 `0008-s4-designer.md`。v0.7.0 的可靠度與 v0.8.0 的輪胎磨耗見 `0010-reliability-tyre-wear.md`
 - 範圍：後端 Pydantic v2 模型、JSON 形狀、驗證規則、雜湊規則、版本與遷移、API 信封
 
 這份文件是 S1 的唯一依據。程式與文件不一致時，以這份文件為準，先改文件再改程式。
@@ -383,7 +383,7 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 
 **`lap`**
 
-`lap` 是暖胎一圈之後的計時圈。暖胎圈由暖胎起始溫度開始，輪胎溫度帶入計時圈並在圈內持續變化，首尾不必相同；引擎與煞車溫度、ERS 電量是重複計時圈的穩定值。`lap_time_s`、時間序列與警告只含計時圈（見 `docs/decisions/0005-warmup-lap-composite-track.md`）。
+`lap` 是暖胎一圈之後的計時圈。暖胎圈由暖胎起始溫度開始，輪胎溫度帶入計時圈並在圈內持續變化，首尾不必相同；引擎與煞車溫度、ERS 電量是重複計時圈的穩定值。計時圈代表一個賽段中段的一圈：輪胎已磨掉半個賽段，抓地力隨磨耗下降（暖胎圈相同）。其他三種測試用新胎。`lap_time_s`、時間序列與警告只含計時圈（見 `docs/decisions/0005-warmup-lap-composite-track.md`）。
 
 | 欄位 | 單位 | 說明 |
 | --- | --- | --- |
@@ -393,9 +393,11 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | `ay_max_g` | g | 最大側向加速度 |
 | `ax_brake_max_g` | g | 最大煞車減速度（正值） |
 | `tire_temp_max_C`、`engine_temp_max_C` | °C | 全圈最高溫 |
-| `reliability_index` | 0 到 1 | 跑完 300 km 比賽的機率：各部件完好機率的乘積，1 為最可靠。本圈退賽時為 0。目前的部件是引擎熱與引擎機械 |
+| `reliability_index` | 0 到 1 | 跑完 300 km 比賽的機率：各部件完好機率的乘積，1 為最可靠。本圈退賽時為 0。部件是引擎熱、引擎機械、前胎、後胎 |
 | `retirement_risk` | 0 到 1 | **本圈受損程度**。引擎溫度或活塞速度的圈內最大值超過極限時大於 0，功率隨之下降（抓地力不受影響）；超過極限甚多時為 1，並發出 `retired`，圈速以最大損壞計算，不應列為有效成績。模擬不擲骰子 |
-| `reliability_parts` | object | 各部件整場比賽完好的機率，0 到 1：`engine_thermal`（引擎熱）、`engine_mechanical`（引擎機械） |
+| `reliability_parts` | object | 各部件整場比賽完好的機率，0 到 1：`engine_thermal`（引擎熱）、`engine_mechanical`（引擎機械）、`tyre_front`、`tyre_rear`（前、後軸輪胎） |
+| `tyre_life_front_m`、`tyre_life_rear_m` | m 或 null | 以這一圈的用法，一組胎可跑的距離，大於 0。模型沒有計算磨耗時（`L1`）為 null |
+| `pit_stops` | 1 到 3 | 比賽距離（`RACE_DISTANCE_M`）分成 `pit_stops + 1` 個等長賽段；取兩軸胎壽都撐得到賽段的最少次數。3 次仍撐不到時為 3，並影響輪胎部件的完好機率。圈速不含換胎時間 |
 | `samples` | TimeSeries | 見 5.3 |
 
 **`straight`**
@@ -544,10 +546,12 @@ L2 單軌模型只用到懸吊的一部分（載荷轉移的前後分配與離�
 | 只增不減 | 新版本只能新增欄位且必須有預設值，或放寬範圍；不得刪除或改名欄位 |
 | 遷移函式 | 每個版本差距對應一個純函式 `migrate_vN_to_vM(dict) -> dict`，放在 `schemas/migrations.py` |
 | 存檔不改寫 | `car_versions` 為 append-only，舊版資料原樣保留，載入時才遷移 |
-| 版本號 | 文件版本用語意版本（本文 v0.7.0）。`schema_version` 只在欄位結構變動時加 1 |
+| 版本號 | 文件版本用語意版本（本文 v0.8.0）。`schema_version` 只在欄位結構變動時加 1 |
 | 變更流程 | 先在 `docs/decisions/` 寫提案，更新本文件，再改程式與 fixtures，最後跑全部契約測試 |
 
 一次性例外：v0.7.0 在 `LapResult` 新增沒有預設值的 `reliability_parts`。`runs` 只是可重算的快取，不遷移：舊紀錄不會再被快取命中（`model_version` 已改），直接讀取時回 `not_found`。
+
+一次性例外：v0.8.0 在 `LapResult` 新增沒有預設值的 `tyre_life_front_m`、`tyre_life_rear_m`、`pit_stops` 與兩個輪胎部件。處理方式與 v0.7.0 相同。
 
 一次性例外：v0.3.0 在 `CarSummary` 與 `LapResult` 新增沒有預設值的輸出欄位。當時還沒有儲存任何模擬結果，因此不需要遷移（使用者已於 2026-12-03 確認）。
 
@@ -740,6 +744,7 @@ S1 必須讓下列測試全部通過，且之後每個階段都不得讓它們�
 | `reliability_low` | 完賽機率低於警告門檻 |
 | `vehicle_damage` | 車輛本圈受損，功率下降（僅 `lap`） |
 | `retired` | 本圈退賽（受損程度為 1），嚴重度 `critical`（僅 `lap`） |
+| `tyre_wear` | 某一軸停站 3 次仍撐不到一個賽段（75 km），嚴重度 `warn`，`at_s_m` 為 null（僅 `lap`） |
 | `not_converged` | 熱迭代用完次數上限仍未收斂，結果僅供參考。嚴重度 `warn`，`at_s_m` 為 null，一個結果最多一筆（僅 `lap`） |
 
 ### A.4 `drive_state` 代碼
@@ -758,6 +763,6 @@ S1 必須讓下列測試全部通過，且之後每個階段都不得讓它們�
 | `G` | 9.80665 m/s² | 標準重力 |
 | `REF_SPEED_MPS` | 50.0 m/s | 下壓力與阻力的參考車速 |
 | `V_300KPH_MPS` | 83.333 m/s | 300 km/h |
-| `RACE_DISTANCE_M` | 300000 m | 計算起跑燃油量用的比賽距離，遊戲設定值 |
+| `RACE_DISTANCE_M` | 300000 m | 比賽距離：起跑燃油量與停站次數用，遊戲設定值 |
 | `FINAL_LAP_DISTANCE_M` | 6250 m | `fuel_mode` 為 `final_lap` 時的距離，遊戲設定值 |
 | 空氣密度等環境常數 | 見 `calibration` | 不在契約內，需有出處 |

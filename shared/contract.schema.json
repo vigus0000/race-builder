@@ -635,6 +635,12 @@
             "title": "Model Version",
             "type": "string"
           },
+          "pit_stops": {
+            "maximum": 3,
+            "minimum": 1,
+            "title": "Pit Stops",
+            "type": "integer"
+          },
           "reliability_index": {
             "maximum": 1.0,
             "minimum": 0.0,
@@ -689,6 +695,30 @@
             "title": "Track Slug",
             "type": "string"
           },
+          "tyre_life_front_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tyre Life Front M"
+          },
+          "tyre_life_rear_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tyre Life Rear M"
+          },
           "v_max_mps": {
             "title": "V Max Mps",
             "type": "number"
@@ -725,6 +755,9 @@
           "reliability_index",
           "retirement_risk",
           "reliability_parts",
+          "tyre_life_front_m",
+          "tyre_life_rear_m",
+          "pit_stops",
           "samples"
         ],
         "title": "LapResult",
@@ -745,11 +778,25 @@
             "minimum": 0.0,
             "title": "Engine Thermal",
             "type": "number"
+          },
+          "tyre_front": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Tyre Front",
+            "type": "number"
+          },
+          "tyre_rear": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Tyre Rear",
+            "type": "number"
           }
         },
         "required": [
           "engine_thermal",
-          "engine_mechanical"
+          "engine_mechanical",
+          "tyre_front",
+          "tyre_rear"
         ],
         "title": "ReliabilityParts",
         "type": "object"
@@ -1057,6 +1104,7 @@
               "reliability_low",
               "vehicle_damage",
               "retired",
+              "tyre_wear",
               "not_converged"
             ],
             "title": "Code",

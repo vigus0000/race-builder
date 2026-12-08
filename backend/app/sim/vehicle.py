@@ -56,6 +56,10 @@ class Vehicle:
             "temp_opt_C": c(f"tire.temp_opt_{tyres.compound}_C"),
             "temp_width_C": c("tire.temp_width_C"),
         }
+        self.wear_capacity_J = c(f"tire.wear_capacity_{tyres.compound}_J")
+        self.wear_hot = (c("tire.wear_hot_margin_K"), c("tire.wear_hot_doubling_K"))
+        self.wear_grip_loss = c("tire.wear_grip_loss")
+        self.max_pit_stops = round(c("reliability.max_pit_stops"))
         self.mf_lateral = (c("tire.mf_lat_b"), c("tire.mf_lat_c"), c("tire.mf_lat_e"))
         self.rolling_resistance = c("tire.rolling_resistance")
 

@@ -20,6 +20,7 @@ from app.sim.constants import (
     FAST_CURVATURE_TOLERANCE_1PM,
     FAST_SEGMENT_M,
     MODEL_SEMVER,
+    RACE_DISTANCE_M,
     REF_SPEED_MPS,
     V_300KPH_MPS,
 )
@@ -32,6 +33,7 @@ from app.sim.reliability import INTACT, excess, lap_damage, mean_hazard
 from app.sim.samples import Recorder
 from app.sim.singletrack import SingleTrack
 from app.sim.vehicle import Vehicle
+from app.sim.wear import stint_m, tyre_reliability
 
 @dataclass(frozen=True)
 class LapTest:
@@ -187,6 +189,26 @@ def _wear(vehicle: Vehicle, unit, lap: Lap) -> tuple[dict[str, float], float]:
     return parts, peak
 
 
+def _tyre_wear(vehicle: Vehicle, lap: Lap) -> tuple[dict[str, float], bool]:
+    """The chance that each axle's tyres last, and whether one falls short even
+    of the shortest stint.
+    """
+    c = vehicle.calibration.value
+    shortest = stint_m(RACE_DISTANCE_M, vehicle.max_pit_stops)
+    parts = {
+        name: tyre_reliability(
+            life,
+            shortest,
+            span=c("reliability.tyre_wear_span"),
+            sharpness=c("reliability.hazard_sharpness"),
+            failure_at_limit=c("reliability.failure_at_limit"),
+        )
+        for name, life in zip(("tyre_front", "tyre_rear"), lap.tyre_life_m)
+    }
+    short = any(life is not None and life < shortest for life in lap.tyre_life_m)
+    return parts, short
+
+
 def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
     track = test.track
     if not track.closed:
@@ -205,11 +227,14 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
         damage_span=c("reliability.damage_span"),
         min_power_factor=c("reliability.min_power_factor"),
     )
-    reliability = 0.0 if damage.retired else math.prod(parts.values())
     converged = lap.converged
     if damage.retirement_risk > 0:
         lap = run_lap(vehicle, model, path, damage)
         converged = converged and lap.converged
+    # The tyres of the lap that is shown.
+    tyres, tyres_short = _tyre_wear(vehicle, lap)
+    parts = {**parts, **tyres}
+    reliability = 0.0 if damage.retired else math.prod(parts.values())
 
     recorder = _record_lap(vehicle, path, lap)
     samples = recorder.series()
@@ -220,6 +245,8 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
         warnings.append(Warning(code="vehicle_damage", at_s_m=None, severity="warn"))
     if damage.retired:
         warnings.append(Warning(code="retired", at_s_m=None, severity="critical"))
+    if tyres_short:
+        warnings.append(Warning(code="tyre_wear", at_s_m=None, severity="warn"))
     if not converged:
         warnings.append(Warning(code="not_converged", at_s_m=None, severity="warn"))
 
@@ -239,6 +266,9 @@ def _lap(vehicle: Vehicle, model, test: LapTest, common: dict) -> LapResult:
         reliability_index=reliability,
         retirement_risk=damage.retirement_risk,
         reliability_parts=ReliabilityParts(**parts),
+        tyre_life_front_m=lap.tyre_life_m[0],
+        tyre_life_rear_m=lap.tyre_life_m[1],
+        pit_stops=lap.pit_stops,
         samples=samples,
     )
 

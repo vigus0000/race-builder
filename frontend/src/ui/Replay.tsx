@@ -8,7 +8,8 @@ import type { LapResult } from "../api/types";
 import { buildable, type State } from "../designer/store";
 import { largestDifference, WINDOW_M } from "../playback/compare";
 import { DRIVE_STATES, WARNING_LABELS } from "../playback/labels";
-import { createPlayback, type Playback, RATES } from "../playback/player";
+import { createPlayback, type Playback } from "../playback/player";
+import { createRecords } from "../playback/records";
 import { createReplay, type ReplayState, sameDesign } from "../playback/replay";
 import { type SceneInput, trackScene } from "../playback/scene";
 import { type Moment, stateAt } from "../playback/stateAt";
@@ -16,6 +17,7 @@ import type { Theme } from "../playback/theme";
 import { trackLength } from "../playback/track";
 import { Charts } from "./Charts";
 import { Drawing, useTheme, useWidth } from "./Drawing";
+import { RecordList, SaveButton } from "./Records";
 import { FailureNote } from "./Sidebar";
 import { useStore } from "./useStore";
 import "./replay.css";
@@ -30,12 +32,14 @@ function createControllers() {
   });
   let loaded: LapResult | null = null;
   replay.subscribe(() => {
-    const { car, ghost } = replay.getState();
+    const { car, ghost, others } = replay.getState();
     if (car === loaded) return;
     loaded = car;
-    player.load(car ? Math.max(car.lap_time_s, ghost?.lap_time_s ?? 0) : 0);
+    const laps = [car, ghost, ...others.map((o) => o.lap)];
+    player.load(car ? Math.max(...laps.map((lap) => lap?.lap_time_s ?? 0)) : 0);
   });
-  return { replay, player };
+  const records = createRecords({ storage: localStorage, now: () => new Date().toISOString() });
+  return { replay, player, records };
 }
 
 type Player = ReturnType<typeof createPlayback>;
@@ -53,11 +57,6 @@ function Controls({ clock, player, follow, onFollow }: ControlsProps) {
       <button class="play" onClick={player.toggle}>
         {clock.playing ? "暫停" : "播放"}
       </button>
-      {RATES.map((rate) => (
-        <button key={rate} aria-pressed={clock.rate === rate} onClick={() => player.setRate(rate)}>
-          {rate}×
-        </button>
-      ))}
       <button aria-pressed={follow} onClick={onFollow}>
         跟車
       </button>
@@ -77,7 +76,13 @@ function Controls({ clock, player, follow, onFollow }: ControlsProps) {
   );
 }
 
-function Legend({ ghostLabel, theme }: { ghostLabel: string | null; theme: Theme }) {
+interface LegendProps {
+  ghostLabel: string | null;
+  others: string[];
+  theme: Theme;
+}
+
+function Legend({ ghostLabel, others, theme }: LegendProps) {
   return (
     <ul class="legend" data-testid="replay-legend">
       <li>
@@ -87,9 +92,15 @@ function Legend({ ghostLabel, theme }: { ghostLabel: string | null; theme: Theme
       {ghostLabel && (
         <li>
           <span class="ring-key" style={{ borderColor: theme.ghost }} />
-          幽靈車（{ghostLabel}）
+          幽靈車{others.length > 0 ? " 1" : ""}（{ghostLabel}）
         </li>
       )}
+      {others.map((label, i) => (
+        <li key={label + i}>
+          <span class="ring-key" style={{ borderColor: theme.others[i] }} />
+          幽靈車 {i + 2}（{label}）
+        </li>
+      ))}
       {DRIVE_STATES.map((name, state) => (
         <li key={name}>
           <span class="dot-key" style={{ background: theme.states[state] }} />
@@ -138,6 +149,8 @@ function Readout({ testId, title, color, moment }: ReadoutProps) {
   );
 }
 
+const kilometres = (metres: number | null) => (metres === null ? undefined : metres / 1000);
+
 const SUMMARY: [string, number, (lap: LapResult) => number | undefined][] = [
   ["圈速（s）", 3, (lap) => lap.lap_time_s],
   ["分段 1（s）", 3, (lap) => lap.sector_times_s[0]],
@@ -151,7 +164,12 @@ const SUMMARY: [string, number, (lap: LapResult) => number | undefined][] = [
   ["可靠度", 3, (lap) => lap.reliability_index],
   ["引擎熱", 3, (lap) => lap.reliability_parts.engine_thermal],
   ["引擎機械", 3, (lap) => lap.reliability_parts.engine_mechanical],
+  ["前胎耐久", 3, (lap) => lap.reliability_parts.tyre_front],
+  ["後胎耐久", 3, (lap) => lap.reliability_parts.tyre_rear],
   ["本圈受損程度", 3, (lap) => lap.retirement_risk],
+  ["前胎壽（km）", 0, (lap) => kilometres(lap.tyre_life_front_m)],
+  ["後胎壽（km）", 0, (lap) => kilometres(lap.tyre_life_rear_m)],
+  ["停站次數", 0, (lap) => lap.pit_stops],
 ];
 
 function Summary({ car, ghost }: { car: LapResult; ghost: LapResult | null }) {
@@ -223,7 +241,7 @@ interface ViewProps {
 }
 
 function View({ shown, clock, player }: ViewProps) {
-  const { track, car, ghost, ghostLabel } = shown;
+  const { track, car, ghost, ghostLabel, others } = shown;
   const theme = useTheme();
   const [follow, setFollow] = useState(false);
   const difference = useMemo(() => (car && ghost ? largestDifference(car, ghost) : null), [
@@ -245,13 +263,18 @@ function View({ shown, clock, player }: ViewProps) {
         follow={follow}
         onFollow={() => setFollow(!follow)}
       />
-      <Legend ghostLabel={ghost ? ghostLabel : null} theme={theme} />
+      <Legend
+        ghostLabel={ghost ? ghostLabel : null}
+        others={others.map((o) => o.label)}
+        theme={theme}
+      />
       <div class="stage">
         <TrackMap
           track={track}
           t_s={clock.t_s}
           car={car}
           ghost={ghost}
+          others={others.map((o, i) => ({ car: o.lap, color: theme.others[i], number: i + 2 }))}
           follow={follow}
           theme={theme}
         />
@@ -286,9 +309,10 @@ function View({ shown, clock, player }: ViewProps) {
 }
 
 export function Replay({ state }: { state: State }) {
-  const [{ replay, player }] = useState(createControllers);
+  const [{ replay, player, records }] = useState(createControllers);
   const shown = useStore(replay);
   const clock = useStore(player);
+  const saved = useStore(records);
 
   useEffect(
     () => () => {
@@ -309,7 +333,10 @@ export function Replay({ state }: { state: State }) {
 
   function run() {
     const { car, playerId, carId, trackSlug } = state;
-    if (car) replay.run({ spec: car, playerId, carId, trackSlug });
+    const ghosts = saved.records
+      .filter((r) => r.ghost && r.track_slug === trackSlug)
+      .map((r) => ({ label: r.name, spec: r.spec }));
+    if (car) replay.run({ spec: car, playerId, carId, trackSlug, ghosts });
   }
 
   return (
@@ -319,6 +346,7 @@ export function Replay({ state }: { state: State }) {
         <button disabled={!allowed || shown.status === "loading"} onClick={run}>
           跑單圈
         </button>
+        <SaveButton shown={shown} records={records} saved={saved} />
         <span>賽道：{track?.name ?? state.trackSlug}（同預估賽道）</span>
         {!allowed && <span class="invalid">超出預算或零件目錄的車不能跑單圈</span>}
       </div>
@@ -328,6 +356,7 @@ export function Replay({ state }: { state: State }) {
         <p class="invalid">{outdated}已改動，畫面是改動前的回放。按「跑單圈」更新。</p>
       )}
       {shown.ghostNote && <p>{shown.ghostNote}</p>}
+      <RecordList state={state} records={records} saved={saved} current={shown.car} />
       <View shown={shown} clock={clock} player={player} />
     </section>
   );

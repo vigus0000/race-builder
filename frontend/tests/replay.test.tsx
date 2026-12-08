@@ -171,20 +171,19 @@ test("dragging the timeline shows that moment", async () => {
   expect(text("readout-car")).toContain("煞車");
 });
 
-test("playing moves the time at the chosen rate", async () => {
+test("playing moves the time at real speed", async () => {
   const { text } = await runLap();
-  expect(button("5×").getAttribute("aria-pressed")).toBe("true");
+  for (const name of ["5×", "20×", "60×"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
 
   fireEvent.click(button("播放"));
   await screen.findByRole("button", { name: "暫停" });
   frame(0);
   frame(100);
-  await waitFor(() => expect(text("replay-time")).toContain("0.50 s"));
-
-  fireEvent.click(button("20×"));
-  await waitFor(() => expect(button("20×").getAttribute("aria-pressed")).toBe("true"));
-  frame(150);
-  await waitFor(() => expect(text("replay-time")).toContain("1.50 s"));
+  await waitFor(() => expect(text("replay-time")).toContain("0.10 s"));
+  frame(300);
+  await waitFor(() => expect(text("replay-time")).toContain("0.30 s"));
 
   fireEvent.click(button("暫停"));
   expect(await screen.findByRole("button", { name: "播放" })).toBeTruthy();

@@ -15,6 +15,7 @@ export const WARNING_LABELS: Record<Warning["code"], string> = {
   reliability_low: "可靠度過低",
   vehicle_damage: "車輛受損",
   retired: "退賽",
+  tyre_wear: "輪胎撐不到換胎",
   not_converged: "熱計算未收斂，結果僅供參考",
 };
 

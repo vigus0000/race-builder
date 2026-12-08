@@ -1,5 +1,6 @@
 /** Gets what a replay shows: the track, the lap of the design on screen, and
- * the lap of the car's previous version as a ghost (docs/decisions/0009 7).
+ * the ghosts. Chosen saved designs drive as ghosts (docs/decisions/0012 5);
+ * without any, the car's previous version does (docs/decisions/0009 7).
  */
 import type { Api } from "../api/client";
 import type { CarSpec, CarVersion, LapResult, SimRequest, Track } from "../api/types";
@@ -10,10 +11,12 @@ export interface ReplayState {
   track: Track | null;
   car: LapResult | null;
   ghost: LapResult | null;
-  /** Which version the ghost is. */
+  /** Which version or record the ghost is. */
   ghostLabel: string | null;
-  /** Why there is no ghost. */
+  /** Why there is no ghost, or which one is missing. */
   ghostNote: string | null;
+  /** Further ghosts, shown on the map only. */
+  others: { label: string; lap: LapResult }[];
   /** The design that was run. */
   spec: CarSpec | null;
   error: Failure | null;
@@ -26,6 +29,7 @@ const EMPTY: ReplayState = {
   ghost: null,
   ghostLabel: null,
   ghostNote: null,
+  others: [],
   spec: null,
   error: null,
 };
@@ -55,14 +59,16 @@ export interface ReplayRequest {
   playerId: number | null;
   carId: number | null;
   trackSlug: string;
+  /** Saved designs to drive against, the one to compare with first. */
+  ghosts?: { label: string; spec: CarSpec }[];
 }
 
 export type ReplayApi = Pick<Api, "track" | "listVersions" | "simulate">;
 
-type Ghost = Pick<ReplayState, "ghost" | "ghostLabel" | "ghostNote">;
+type Ghost = Pick<ReplayState, "ghost" | "ghostLabel" | "ghostNote" | "others">;
 
 function noGhost(reason: string): Ghost {
-  return { ghost: null, ghostLabel: null, ghostNote: `沒有幽靈車：${reason}` };
+  return { ghost: null, ghostLabel: null, ghostNote: `沒有幽靈車：${reason}`, others: [] };
 }
 
 export function createReplay({ api }: { api: ReplayApi }) {
@@ -98,10 +104,32 @@ export function createReplay({ api }: { api: ReplayApi }) {
       if (!version) return noGhost("沒有和目前設計不同的已存版本");
       label = `第 ${version.version} 版`;
       const ghost = await lap(playerId, { car_version_id: version.id }, trackSlug);
-      return { ghost, ghostLabel: label, ghostNote: null };
+      return { ghost, ghostLabel: label, ghostNote: null, others: [] };
     } catch (error) {
       return noGhost(`${label}無法回放（${asFailure(error).message}）`);
     }
+  }
+
+  /** The laps of the chosen designs; one that cannot be run is only named. */
+  async function savedGhosts({ playerId, trackSlug, ghosts = [] }: ReplayRequest): Promise<Ghost> {
+    const driven: ReplayState["others"] = [];
+    const failed: string[] = [];
+    // One after the other: the server simulates one lap at a time anyway.
+    for (const { label, spec } of ghosts) {
+      try {
+        driven.push({ label, lap: await lap(playerId, spec, trackSlug) });
+      } catch (error) {
+        failed.push(`${label}無法回放（${asFailure(error).message}）`);
+      }
+    }
+    const [first, ...others] = driven;
+    if (!first) return noGhost(failed.join("；"));
+    return {
+      ghost: first.lap,
+      ghostLabel: first.label,
+      ghostNote: failed.join("；") || null,
+      others,
+    };
   }
 
   async function run(request: ReplayRequest): Promise<void> {
@@ -111,8 +139,7 @@ export function createReplay({ api }: { api: ReplayApi }) {
       const track = await api.track(request.trackSlug);
       const car = await lap(request.playerId, request.spec, request.trackSlug);
       if (number !== latest) return;
-      // One after the other: the server simulates one lap at a time anyway.
-      const ghost = await ghostOf(request);
+      const ghost = await (request.ghosts?.length ? savedGhosts(request) : ghostOf(request));
       if (number !== latest) return;
       set({ ...EMPTY, status: "ready", track, car, spec: request.spec, ...ghost });
     } catch (error) {

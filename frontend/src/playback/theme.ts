@@ -9,6 +9,8 @@ export interface Theme {
   /** The line of the design in the charts, and the ghost in charts and on the track. */
   car: string;
   ghost: string;
+  /** The second and third ghost, on the map only. */
+  others: [string, string];
   /** Indexed by drive_state: coast, accelerate, brake, limit (contract A.4). */
   states: [string, string, string, string];
 }
@@ -22,6 +24,7 @@ export const THEMES: { light: Theme; dark: Theme } = {
     track: "#d6d6d6",
     car: "#257de0",
     ghost: "#f47230",
+    others: ["#008f8c", "#7a2f6e"],
     states: ["#7a7a7a", "#0aac23", "#dc3c3d", "#fbb315"],
   },
   dark: {
@@ -32,6 +35,7 @@ export const THEMES: { light: Theme; dark: Theme } = {
     track: "#3a3a3a",
     car: "#338ced",
     ghost: "#e76624",
+    others: ["#1baf7a", "#c2468f"],
     states: ["#9c9c9c", "#0aac23", "#dc3c3d", "#fbb315"],
   },
 };

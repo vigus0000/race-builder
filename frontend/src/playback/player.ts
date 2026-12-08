@@ -1,7 +1,7 @@
-/** The playback clock. It only moves time; drawing listens to it. */
+/** The playback clock. It only moves time, as fast as real time; drawing
+ * listens to it.
+ */
 import { clamp } from "./series";
-
-export const RATES = [5, 20, 60] as const;
 
 /** So that a tab coming back from the background does not leap ahead. */
 const MAX_STEP_S = 0.25;
@@ -9,14 +9,13 @@ const MAX_STEP_S = 0.25;
 export interface Playback {
   t_s: number;
   duration_s: number;
-  rate: number;
   playing: boolean;
 }
 
 /** The clock after elapsed_s of real time. */
 export function advance(state: Playback, elapsed_s: number): Playback {
   if (!state.playing) return state;
-  const t_s = state.t_s + elapsed_s * state.rate;
+  const t_s = state.t_s + elapsed_s;
   if (t_s < state.duration_s) return { ...state, t_s };
   return { ...state, t_s: state.duration_s, playing: false };
 }
@@ -27,7 +26,7 @@ export interface FrameSource {
 }
 
 export function createPlayback({ requestFrame, cancelFrame }: FrameSource) {
-  let state: Playback = { t_s: 0, duration_s: 0, rate: RATES[0], playing: false };
+  let state: Playback = { t_s: 0, duration_s: 0, playing: false };
   let handle: number | null = null;
   /** The time of the previous frame; null before the first one after play. */
   let previous_ms: number | null = null;
@@ -78,7 +77,7 @@ export function createPlayback({ requestFrame, cancelFrame }: FrameSource) {
       listeners.add(listener);
       return () => void listeners.delete(listener);
     },
-    /** Waits at the start of something duration_s long; the rate is kept. */
+    /** Waits at the start of something duration_s long. */
     load(duration_s: number): void {
       stop();
       set({ ...state, t_s: 0, duration_s, playing: false });
@@ -91,9 +90,6 @@ export function createPlayback({ requestFrame, cancelFrame }: FrameSource) {
     },
     seek(t_s: number): void {
       set({ ...state, t_s: clamp(t_s, 0, state.duration_s) });
-    },
-    setRate(rate: number): void {
-      set({ ...state, rate });
     },
     dispose(): void {
       stop();

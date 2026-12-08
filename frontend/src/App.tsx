@@ -16,7 +16,7 @@ export function App() {
 
   return (
     <main>
-      <h1>F1 非正常賽車設計模擬遊戲</h1>
+      <h1>賽車設計模擬遊戲</h1>
       <p role="status">後端狀態：{status}</p>
       {started && <Designer />}
     </main>

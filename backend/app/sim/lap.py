@@ -3,19 +3,28 @@
 Tyres start the warm-up lap at tire.start_temp_C and carry their temperature into
 the timed lap. Engine, brakes and battery are in the steady state of repeating
 the timed lap, and the warm-up lap uses the same values.
+
+The lap stands for the middle of a stint, so the tyres are worn by half of it
+(app.sim.wear). How long the stints are follows from how fast the tyres wear.
 """
 
 import math
 from typing import NamedTuple
 
+from app.sim.constants import RACE_DISTANCE_M
 from app.sim.model import Condition, State
 from app.sim.path import Path
 from app.sim.reliability import DamageEffects
 from app.sim.solver import closed_profile
 from app.sim.thermal import periodic_temperatures_C, temperature_step_C
 from app.sim.vehicle import Vehicle
+from app.sim.wear import fewest_stops, grip_factor, stint_m, tyre_life_m, wear_work_Jpm
 
 _TEMP_TOLERANCE_K = 0.05
+_GRIP_TOLERANCE = 1e-4
+# Settled enough to tell whether the tyres cover the stint.
+_STOPS_TEMP_TOLERANCE_K = 1.0
+_STOPS_GRIP_TOLERANCE = 1e-3
 _ERS_TOLERANCE = 1e-3
 _MAX_ITERATIONS = 80
 _RELAXATION = 1.0
@@ -45,6 +54,9 @@ class Lap(NamedTuple):
     iterations: int = 1
     temperature_error_K: float = 0.0
     converged: bool = True
+    # Front and rear; None for a model without tyre forces.
+    tyre_life_m: tuple[float | None, float | None] = (None, None)
+    pit_stops: int = 1
 
 
 def _start_temperatures(vehicle: Vehicle, nodes: int) -> Temperatures:
@@ -56,7 +68,11 @@ def _start_temperatures(vehicle: Vehicle, nodes: int) -> Temperatures:
 
 
 def _conditions(
-    path: Path, damage: DamageEffects, temps: Temperatures, ers: list[float]
+    path: Path,
+    damage: DamageEffects,
+    temps: Temperatures,
+    ers: list[float],
+    wear_grip: tuple[float, float] = (1.0, 1.0),
 ) -> list[Condition]:
     return [
         Condition(
@@ -70,6 +86,8 @@ def _conditions(
             brake_temp_C=temps.brake(i),
             ers_fraction=ers[i],
             power=damage.power_factor,
+            wear_grip_front=wear_grip[0],
+            wear_grip_rear=wear_grip[1],
         )
         for i in range(len(ers))
     ]
@@ -192,6 +210,30 @@ def _battery(vehicle: Vehicle, durations: list[float], states: list[State]):
     return fractions, soc, limited
 
 
+def _tyre_lives_m(
+    vehicle: Vehicle, states: list[State], temps: Temperatures, ds: list[float]
+) -> tuple[float | None, float | None]:
+    """How far the front and rear tyres go when driven like this lap."""
+    margin, doubling = vehicle.wear_hot
+    return tuple(
+        tyre_life_m(
+            vehicle.wear_capacity_J,
+            wear_work_Jpm(
+                forces,
+                ds,
+                [(a + b) / 2 for a, b in zip(nodes, nodes[1:])],
+                vehicle.tyre["temp_opt_C"],
+                margin,
+                doubling,
+            ),
+        )
+        for forces, nodes in (
+            ([s.tyre_force_front_N for s in states], temps.tyre_front),
+            ([s.tyre_force_rear_N for s in states], temps.tyre_rear),
+        )
+    )
+
+
 def run_lap(vehicle: Vehicle, model, path: Path, damage: DamageEffects) -> Lap:
     n = len(path.curvature_1pm)
     temps = _start_temperatures(vehicle, n + 1)
@@ -208,6 +250,8 @@ def run_lap(vehicle: Vehicle, model, path: Path, damage: DamageEffects) -> Lap:
     tyre_start = (temps.tyre_front[0], temps.tyre_rear[0])
     warm_up = [temps.tyre_front, temps.tyre_rear]
     weight, previous = _RELAXATION, math.inf
+    wear_grip = (1.0, 1.0)
+    stops = 1
     for iteration in range(1, _MAX_ITERATIONS + 1):
         # The warm-up lap, from the starting tyre temperature.
         conditions = _conditions(
@@ -215,12 +259,13 @@ def run_lap(vehicle: Vehicle, model, path: Path, damage: DamageEffects) -> Lap:
             damage,
             temps._replace(tyre_front=warm_up[0], tyre_rear=warm_up[1]),
             ers,
+            wear_grip,
         )
         speeds, _, durations, states = _drive(model, conditions, path.ds_m)
         new_warm_up = _tyres_over_lap(vehicle, speeds, durations, states, tyre_start)
 
         # The timed lap, starting where the warm-up lap ends.
-        conditions = _conditions(path, damage, temps, ers)
+        conditions = _conditions(path, damage, temps, ers, wear_grip)
         speeds, times, durations, states = _drive(model, conditions, path.ds_m)
         carried = (new_warm_up[0][-1], new_warm_up[1][-1])
         new = Temperatures(
@@ -241,7 +286,29 @@ def run_lap(vehicle: Vehicle, model, path: Path, damage: DamageEffects) -> Lap:
             for a, b in zip(new_part, old_part)
         )
         ers_error = max(abs(a - b) for a, b in zip(fractions, ers))
-        converged = temp_error < _TEMP_TOLERANCE_K and ers_error < _ERS_TOLERANCE
+
+        lives = _tyre_lives_m(vehicle, states, new, path.ds_m)
+        stint = stint_m(RACE_DISTANCE_M, stops)
+        worn = tuple(
+            grip_factor(life, stint, vehicle.wear_grip_loss) for life in lives
+        )
+        grip_error = max(abs(a - b) for a, b in zip(worn, wear_grip))
+        converged = (
+            temp_error < _TEMP_TOLERANCE_K
+            and ers_error < _ERS_TOLERANCE
+            and grip_error < _GRIP_TOLERANCE
+        )
+        # Stops are only ever added: with fewer stops the tyres are more worn,
+        # grip less and last longer, so one stop too few cannot become enough.
+        if (
+            temp_error < _STOPS_TEMP_TOLERANCE_K
+            and grip_error < _STOPS_GRIP_TOLERANCE
+        ):
+            shortest = min((life for life in lives if life is not None), default=None)
+            needed = fewest_stops(shortest, RACE_DISTANCE_M, vehicle.max_pit_stops)
+            if needed > stops:
+                stops += 1
+                converged = False
         if converged:
             break
 
@@ -255,7 +322,18 @@ def run_lap(vehicle: Vehicle, model, path: Path, damage: DamageEffects) -> Lap:
         warm_up = [relax(old, target) for old, target in zip(warm_up, new_warm_up)]
         temps = Temperatures(*(relax(old, target) for old, target in zip(temps, new)))
         ers = relax(ers, fractions)
+        wear_grip = tuple(relax(wear_grip, worn))
 
     return Lap(
-        speeds, times, states, new, soc, limited, iteration, temp_error, converged
+        speeds,
+        times,
+        states,
+        new,
+        soc,
+        limited,
+        iteration,
+        temp_error,
+        converged,
+        lives,
+        stops,
     )

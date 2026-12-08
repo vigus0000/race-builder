@@ -34,7 +34,7 @@ test("renders the title", async () => {
   render(<App />);
 
   expect(
-    screen.getByRole("heading", { level: 1, name: "F1 非正常賽車設計模擬遊戲" }),
+    screen.getByRole("heading", { level: 1, name: "賽車設計模擬遊戲" }),
   ).toBeTruthy();
 });
 

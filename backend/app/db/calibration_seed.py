@@ -281,6 +281,55 @@ CALIBRATION: tuple[tuple[str, float, str, str], ...] = (
         "-",
         "遊戲設定：最大損壞時剩餘功率",
     ),
+    (
+        "reliability.max_pit_stops",
+        3.0,
+        "-",
+        "遊戲設定：停站次數上限，超過就以胎壽不足計",
+    ),
+    (
+        "reliability.tyre_wear_span",
+        0.5,
+        "-",
+        "遊戲設定：胎壽只有最短賽段的三分之二時視為到達極限",
+    ),
+    # 輪胎磨耗
+    (
+        "tire.wear_capacity_soft_J",
+        1.34e9,
+        "J",
+        "估計：取中性胎的七成，沒有公開資料",
+    ),
+    (
+        "tire.wear_capacity_medium_J",
+        1.92e9,
+        "J",
+        "估計：使範例車在 composite 上後軸約可跑 200 km",
+    ),
+    (
+        "tire.wear_capacity_hard_J",
+        2.69e9,
+        "J",
+        "估計：取中性胎的一點四倍，沒有公開資料",
+    ),
+    (
+        "tire.wear_hot_margin_K",
+        15.0,
+        "K",
+        "估計：高於最佳溫度這麼多以內，磨耗不加速",
+    ),
+    (
+        "tire.wear_hot_doubling_K",
+        25.0,
+        "K",
+        "估計：再熱這麼多磨耗率加倍，沒有公開資料",
+    ),
+    (
+        "tire.wear_grip_loss",
+        0.12,
+        "-",
+        "估計：磨到壽命終點時抓地力少約一成二，沒有公開資料",
+    ),
     # 空力
     (
         "aero.wing_cl_zero",

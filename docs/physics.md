@@ -86,6 +86,18 @@
 
 摩擦圓：已用於側向的力為 `Fy`，縱向可用 `√(D² − Fy²)`。[MIL]
 
+### 輪胎磨耗（L2 單圈）[本]
+
+每一軸的磨耗功 `w = Σ |軸合力|·Δs·m(T) / 圈長`，過熱倍率 `m(T) = 2^(max(0, T − T_opt − 餘裕)/加倍溫差)`。胎壽 `= 配方容量 / w`。
+
+比賽距離 `RACE_DISTANCE_M` 分成 `n + 1` 個等長賽段；停站次數 `n` 取 1 到上限之中兩軸胎壽都撐得到賽段的最小值。單圈代表賽段中段：磨掉的比例 `f = min(1, 賽段/2/胎壽)`，該軸抓地力乘 `1 − δ·f`。胎壽、停站次數與熱迭代一起收斂；停站次數只增不減。只有單圈受影響，直線、彎道與風洞測試用新胎。`L1` 沒有輪胎力，不計磨耗。
+
+停站次數到上限仍撐不到最短賽段時，`x = (最短賽段/胎壽 − 1)/span`，用第 11 節的危險度算該軸輪胎的完好機率。磨耗不造成本圈受損，圈速不含換胎時間。
+
+鍵：`tire.wear_capacity_soft_J`、`tire.wear_capacity_medium_J`、`tire.wear_capacity_hard_J`、`tire.wear_hot_margin_K`、`tire.wear_hot_doubling_K`、`tire.wear_grip_loss`、`reliability.max_pit_stops`、`reliability.tyre_wear_span`
+
+磨耗的值都沒有公開資料可以對照（`docs/decisions/0010-reliability-tyre-wear.md` 第 13 節）。
+
 ## 6. 載荷轉移（L2）
 
 | 公式 | 出處 |
@@ -168,14 +180,15 @@
 | --- | --- |
 | `engine_thermal` | 引擎溫度（每段取兩端平均） |
 | `engine_mechanical` | 活塞平均速度，按這一圈實際轉速 |
+| `tyre_front`、`tyre_rear` | 胎壽對最短賽段（第 5 節的輪胎磨耗） |
 
 鍵：`reliability.engine_temp_threshold_C`、`reliability.engine_temp_limit_C`、`reliability.piston_speed_threshold_mps`、`reliability.piston_speed_limit_mps`、`reliability.hazard_sharpness`、`reliability.failure_at_limit`、`reliability.low_below`
 
-本圈受損只看圈內最大值：任一部件的 `x_max` 超過 1 時，`s = min(1, (x_max − 1)/span)`，引擎功率乘 `1 − s·(1 − 最小功率比)`，`retirement_risk = s`；`s = 1` 時退賽，`reliability_index` 為 0。抓地力不受引擎受損影響。模擬器先跑一圈未受損的車判定，`s > 0` 時再用受損的車跑一次；`reliability_index` 與各部件值來自第一次，圈速、溫度與時間序列來自第二次。只有單圈測試計算。
+本圈受損只看圈內最大值：任一部件的 `x_max` 超過 1 時，`s = min(1, (x_max − 1)/span)`，引擎功率乘 `1 − s·(1 − 最小功率比)`，`retirement_risk = s`；`s = 1` 時退賽，`reliability_index` 為 0。抓地力不受引擎受損影響。模擬器先跑一圈未受損的車判定，`s > 0` 時再用受損的車跑一次；引擎部件值來自第一次，圈速、溫度、時間序列、胎壽與輪胎部件來自第二次。只有單圈測試計算。
 
 鍵：`reliability.damage_span`、`reliability.min_power_factor`
 
-輪胎、煞車與變速箱目前不列為部件。轉速上限高過實際換檔轉速之後沒有可靠度代價。這些值沒有公開資料可以對照，是為了讓一般設計可靠、極端設計才損壞而選的（`docs/decisions/0010-reliability-tyre-wear.md`）。
+煞車與變速箱目前不列為部件。轉速上限高過實際換檔轉速之後沒有可靠度代價。這些值沒有公開資料可以對照，是為了讓一般設計可靠、極端設計才損壞而選的（`docs/decisions/0010-reliability-tyre-wear.md`）。
 
 ## 12. 定半徑彎道
 

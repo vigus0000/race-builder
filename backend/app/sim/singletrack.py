@@ -110,13 +110,13 @@ class SingleTrack:
                 front,
                 moment * vehicle.roll_share_front / self.track_front,
                 condition.tyre_temp_front_C,
-                condition.grip,
+                condition.grip * condition.wear_grip_front,
             ),
             self._capacity(
                 rear,
                 moment * (1 - vehicle.roll_share_front) / self.track_rear,
                 condition.tyre_temp_rear_C,
-                condition.grip,
+                condition.grip * condition.wear_grip_rear,
             ),
         )
 
@@ -144,7 +144,12 @@ class SingleTrack:
         at_top = margin(top)
         if at_top >= 0:
             return top
-        return find_root(margin, 0.0, top, margin(0.0), at_top)
+        # Search a fixed range, so that the gearing does not move a corner
+        # speed by the tolerance of the search.
+        high, at_high = V_CAP_MPS, margin(V_CAP_MPS)
+        if at_high >= 0:
+            high, at_high = top, at_top
+        return min(top, find_root(margin, 0.0, high, margin(0.0), at_high))
 
     def accelerate(self, v: float, condition: Condition) -> float:
         mass = self.vehicle.mass_kg

@@ -66,6 +66,9 @@ def test_an_empty_calibration_cannot_simulate():
         "engine.temp_limit_C",
         "reliability.damage_span",
         "reliability.engine_temp_limit_C",
+        "reliability.tyre_wear_span",
+        "tire.wear_capacity_medium_J",
+        "tire.wear_grip_loss",
     ],
 )
 def test_there_is_no_fallback_for_a_missing_value(key):
